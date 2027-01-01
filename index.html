@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carte interactive – Nativo Telchac (Etapa 3 / Tablaje 22223)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    z-index: 1000;
+  }
+  header h1 { font-size: 15px; font-weight: 700; }
+  header p { font-size: 11.5px; color: var(--muted); }
+  .toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  button {
+    background: #fff;
+    border: 1px solid var(--border);
+    padding: 6px 11px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text);
+  }
+  button:hover { background: #f1f5f9; }
+  button.primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+  main { flex: 1; display: flex; overflow: hidden; }
+  #map { flex: 1; height: 100%; --lbl-size: 7px; }
+  aside {
+    width: 340px;
+    background: var(--card);
+    border-left: 1px solid var(--border);
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 12.5px;
+  }
+  .section {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .section h2 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .src { font-weight: 700; text-decoration: underline; }
+  .ded { font-style: italic; color: #64748b; font-weight: 500; }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .swatch { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; }
+  .slider-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+  .slider-row label { font-size: 11.5px; display: flex; justify-content: space-between; }
+  .slider-row.disabled { opacity: 0.45; }
+  input[type=range] { width: 100%; }
+  .lock-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #f1f5f9;
+    padding: 7px 9px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .lock-row input { cursor: pointer; width: 15px; height: 15px; }
+  .kv {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 0;
+    border-bottom: 1px dashed #e2e8f0;
+    font-size: 11.5px;
+  }
+  .kv:last-child { border-bottom: none; }
+  .kv span:first-child { color: var(--muted); }
+  .kv span:last-child { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .map-label {
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(15, 23, 42, 0.25);
+    border-radius: 4px;
+    padding: 1px 4px;
+    font-size: 9.5px;
+    color: #0f172a;
+    white-space: nowrap;
+    text-align: center;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.18);
+    pointer-events: none;
+    line-height: 1.25;
+  }
+  .map-label.lot {
+    background: rgba(15, 23, 42, 0.92);
+    color: #fff;
+    border-color: rgba(255,255,255,0.4);
+    font-size: 9px;
+  }
+  .map-label.lot .ded { color: #cbd5e1; }
+  .map-label.small { font-size: 8px; padding: 1px 3px; }
+  .tab-label {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    pointer-events: none;
+  }
+  .tab-label-inner {
+    display: inline-block;
+    font-size: var(--lbl-size, 7px);
+    font-weight: 400;
+    color: #0f172a;
+    text-shadow: 0 0 1.5px rgba(255, 255, 255, 0.9);
+    white-space: nowrap;
+    line-height: 1;
+    transform: translate(-50%, -50%) rotate(-90deg);
+    transform-origin: center center;
+  }
+  .hint {
+    font-size: 11px;
+    color: var(--muted);
+    background: #f1f5f9;
+    padding: 8px 10px;
+    border-radius: 6px;
+    line-height: 1.45;
+  }
+  @media (max-width: 800px) {
+    main { flex-direction: column; }
+    aside { width: 100%; height: 260px; border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Nativo Telchac – Etapa 3 (<span class="src">Tablaje 22223</span> : carte structurée)</h1>
+    <p>Glisse le point rouge (SO) pour déplacer le bloc, ou le point orange (NO) pour le pivoter</p>
+  </div>
+  <div class="toolbar">
+    <button onclick="fitAll()">Vue d'ensemble</button>
+    <button class="primary" onclick="focusLots()">Zoom Îlot 5</button>
+    <button onclick="setBase('sat')">Satellite</button>
+    <button onclick="setBase('osm')">Plan</button>
+  </div>
+</header>
+
+<main>
+  <div id="map"></div>
+  <aside>
+    <div class="section">
+      <h2>Convention d'affichage</h2>
+      <div class="legend-item"><span class="src">Gras souligné</span><span>: valeur exacte issue des actes INSEJUPY</span></div>
+      <div class="legend-item"><span class="ded">Italique gris</span><span>: valeur déduite, arrondie ou schématisée</span></div>
+    </div>
+
+    <div class="section">
+      <h2>Ajustement manuel</h2>
+      <label class="lock-row" for="lockSize">
+        <input type="checkbox" id="lockSize" checked>
+        <span>Figer les dimensions (rotation seule)</span>
+      </label>
+      <div class="slider-row">
+        <label><span>Rotation (cap)</span><span id="rotVal">-6.4°</span></label>
+        <input type="range" id="rotSlider" min="-180" max="180" step="0.1" value="-6.4">
+      </div>
+      <div class="slider-row disabled" id="scaleYRow">
+        <label><span>Échelle Nord–Sud</span><span id="scaleYVal">100 % (531 m)</span></label>
+        <input type="range" id="scaleYSlider" min="0.5" max="1.6" step="0.01" value="1" disabled>
+      </div>
+      <div class="slider-row disabled" id="scaleXRow">
+        <label><span>Échelle Est–Ouest</span><span id="scaleXVal">100 % (230 m)</span></label>
+        <input type="range" id="scaleXSlider" min="0.5" max="1.6" step="0.01" value="1" disabled>
+      </div>
+      <div class="slider-row">
+        <label><span>Opacité du calque</span><span id="opVal">75 %</span></label>
+        <input type="range" id="opSlider" min="0.1" max="1" step="0.05" value="0.75">
+      </div>
+      <label class="lock-row" for="showLabels" style="margin-bottom:8px;background:#fff;border:1px solid #e2e8f0">
+        <input type="checkbox" id="showLabels">
+        <span>Afficher les cotes &amp; folios</span>
+      </label>
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <button style="flex:1" onclick="snapToAnchors(false)">Reset 1:1</button>
+        <button style="flex:1" onclick="snapToAnchors(true)">Ajuster SO→NO</button>
+      </div>
+      <button style="width:100%" id="copyBtn" onclick="copyCoords()">Copier les coordonnées actuelles</button>
+    </div>
+
+    <div class="section">
+      <h2>Coordonnées en direct</h2>
+      <div class="kv"><span>Ancrage SO</span><span id="valSW">-</span></div>
+      <div class="kv"><span>Poignée NO</span><span id="valNW">-</span></div>
+      <div class="kv"><span>Centre Lot 220</span><span id="val220">-</span></div>
+      <div class="kv"><span>Centre Lot 221</span><span id="val221">-</span></div>
+      <div class="kv"><span>Cap / Longueur</span><span id="valAz">-</span></div>
+    </div>
+
+    <div class="section">
+      <h2>Légende</h2>
+      <div class="legend-item"><div class="swatch" style="background:#ef4444;border-radius:50%"></div><span><strong>Poignée SO</strong> (déplacer tout le bloc)</span></div>
+      <div class="legend-item"><div class="swatch" style="background:#f97316;border-radius:50%"></div><span><strong>Poignée NO</strong> (pivoter / étirer N–S)</span></div>
+      <div class="legend-item"><div class="swatch" style="background:#94a3b8;border:1px solid #334155"></div><span>Voirie – <span class="src">22223</span> / <span class="src">22563</span> / <span class="src">P9–P15</span></span></div>
+      <div class="legend-item"><div class="swatch" style="background:#14b8a6;border:1px solid #0f766e"></div><span><strong>Lot vendu</strong> (vert)</span></div>
+      <div class="legend-item"><div class="swatch" style="background:#f59e0b;border:1px solid #b45309"></div><span><strong>Lot non vendu / libre</strong> (orange)</span></div>
+      <div class="legend-item"><div class="swatch" style="background:#fca5a5;border:1.5px dashed #dc2626"></div><span><span class="ded">Déduit / non vérifié (enveloppe)</span></span></div>
+      <div class="legend-item"><div class="swatch" style="background:#38bdf8;border:1px solid #0284c7"></div><span>Îlot 4 – <em>Ojo de agua</em></span></div>
+      <div class="legend-item"><div class="swatch" style="background:#ec4899"></div><span><span class="src">22227</span> – <span class="src">1442900</span> (<span class="src">5 427,87 m²</span>)</span></div>
+      <div class="legend-item"><div class="swatch" style="background:#14b8a6;border:2px solid #0f172a"></div><span><strong>Lots 220 &amp; 221</strong> (contour noir épais)</span></div>
+    </div>
+
+    <div class="hint">
+      <strong>Convention :</strong> <strong>vert = vendu</strong>, <strong>orange = non vendu (Terrea / libre)</strong>. Clique sur n'importe quel polygone pour afficher son <em>Tablaje</em>, <em>Folio</em>, <em>n° de lot</em>, <em>dimensions</em> et <em>propriétaire</em>.
+    </div>
+  </aside>
+</main>
+
+<script>
+const PUBLIC_MODE = true;
+const CONTACT_EMAIL = 'nidog.b@gmail.com'; 
+  // =========================================================================
+  // 1. CONSTANTES DE CALAGE & GÉOGRAPHIE
+  // =========================================================================
+  const INIT_SW_LAT = 21.317432;
+  const INIT_SW_LON = -89.206045;
+  const INIT_NW_LAT = 21.322184;
+  const INIT_NW_LON = -89.206877;
+
+  const M_PER_DEG_LAT = 111320.0;
+  const M_PER_DEG_LON = 111320.0 * Math.cos(((INIT_SW_LAT + INIT_NW_LAT) / 2) * Math.PI / 180.0);
+
+const CONFIG = {
+    dx22563: 90,     // Décalage de 22563 + P9–P15 contre la rue Ouest (100 - 10 = 90)
+    xIlot3: 100,     // Alignement Ouest des Îlots 3, 4 et 5 (largeur 114 m -> x = 214)
+    xIlotEst: 224,   // Alignement Ouest de la tranche Est (214 + 10 = 224)
+    yIlotEst: 436,   // Base Nord de l'Îlot Est-A (alignée sur l'Îlot 5)
+    pasIlot: 70,     // 60 m d'îlot + 10 m de rue
+    x21748: 343      // Tranche Est 21748 (décalée de -6 m pour suivre xIlotEst)
+  };
+
+  let swLat = INIT_SW_LAT;
+  let swLon = INIT_SW_LON;
+  let currentRot = -6.4;
+  let currentScaleX = 1.0;
+  let currentScaleY = 1.0;
+  let currentOpacity = 0.75;
+  let lockSize = true;
+  let showLabels = false;
+
+  // =========================================================================
+  // 2. INITIALISATION DE LA CARTE & DES FONCTIONS GÉOMÉTRIQUES
+  // =========================================================================
+  const map = L.map('map').setView([(INIT_SW_LAT + INIT_NW_LAT) / 2, INIT_SW_LON + 0.0012], 16);
+
+  const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 20, attribution: 'Tiles &copy; Esri'
+  }).addTo(map);
+
+  const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 20, attribution: '&copy; OpenStreetMap'
+  });
+
+  const overlayGroup = L.layerGroup().addTo(map);
+
+  function setBase(type) {
+    if (type === 'sat') { map.removeLayer(osmLayer); satLayer.addTo(map); }
+    else { map.removeLayer(satLayer); osmLayer.addTo(map); }
+  }
+
+  // Génère un polygone rectangulaire avec vrais coins arrondis (rayon r = 3 m => arc 4,71 m)
+  function roundedRect(x, y, wStraight, hStraight, r = 3, seg = 6) {
+    const pts = [];
+    const xL = x, xR = x + wStraight + 2 * r;
+    const yT = y, yB = y + hStraight + 2 * r;
+    const arc = (cx, cy, aStart, aEnd) => {
+      for (let i = 0; i <= seg; i++) {
+        const a = aStart + (aEnd - aStart) * (i / seg);
+        pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+      }
+    };
+    arc(xL + r, yT + r, Math.PI, 1.5 * Math.PI);        // NO
+    arc(xR - r, yT + r, 1.5 * Math.PI, 2 * Math.PI);    // NE
+    arc(xR - r, yB - r, 0, 0.5 * Math.PI);              // SE
+    arc(xL + r, yB - r, 0.5 * Math.PI, Math.PI);        // SO
+    return pts;
+  }
+
+  function toLatLng(xEast, yNorth) {
+    const xs = xEast * currentScaleX;
+    const ys = yNorth * currentScaleY;
+    const rad = currentRot * Math.PI / 180.0;
+    const rx = xs * Math.cos(rad) - ys * Math.sin(rad);
+    const ry = xs * Math.sin(rad) + ys * Math.cos(rad);
+    return [swLat + ry / M_PER_DEG_LAT, swLon + rx / M_PER_DEG_LON];
+  }
+
+  function rectCoords(x, ySvg, w, h) {
+    const y0 = 531 - (ySvg + h);
+    const y1 = 531 - ySvg;
+    return [toLatLng(x, y0), toLatLng(x + w, y0), toLatLng(x + w, y1), toLatLng(x, y1)];
+  }
+
+  function polyCoords(pts) {
+    return pts.map(([x, ySvg]) => toLatLng(x, 531 - ySvg));
+  }
+
+  function rectCenter(x, ySvg, w, h) {
+    return toLatLng(x + w / 2, 531 - (ySvg + h / 2));
+  }
+
+  function addLabel(latlng, html, cls = '') {
+    if (!showLabels) return;
+    L.marker(latlng, {
+      interactive: false,
+      icon: L.divIcon({ className: 'map-label' + (cls ? ' ' + cls : ''), html, iconSize: null })
+    }).addTo(overlayGroup);
+  }
+
+  function addTablajeLabel(latlng, text) {
+    L.marker(latlng, {
+      interactive: false,
+      icon: L.divIcon({
+        className: 'tab-label',
+        html: '<span class="tab-label-inner">' + text + '</span>',
+        iconSize: [0, 0], iconAnchor: [0, 0]
+      })
+    }).addTo(overlayGroup);
+  }
+
+  // =========================================================================
+  // 3. STYLES & POPUP GÉNÉRIQUE
+  // =========================================================================
+  function getStyles() {
+    return {
+      vendu:   { color: '#0f766e', weight: 1.5, fillColor: '#14b8a6', fillOpacity: currentOpacity * 0.72 },
+      libre:   { color: '#b45309', weight: 1.5, fillColor: '#f59e0b', fillOpacity: currentOpacity * 0.72 },
+      lot220:  { color: '#0f172a', weight: 2.5, fillColor: '#14b8a6', fillOpacity: Math.min(1, currentOpacity + 0.15) },
+      lot221:  { color: '#0f172a', weight: 2.5, fillColor: '#14b8a6', fillOpacity: Math.min(1, currentOpacity + 0.15) },
+      deduit:  { color: '#dc2626', weight: 1.5, dashArray: '6, 5', fillColor: '#fca5a5', fillOpacity: currentOpacity * 0.28 },
+      voirie:  { color: '#334155', weight: 2,   fillColor: '#94a3b8', fillOpacity: currentOpacity * 0.45 },
+      voirie2: { color: '#475569', weight: 1.5, fillColor: '#94a3b8', fillOpacity: currentOpacity * 0.30 },
+      eau:     { color: '#0284c7', weight: 1.5, fillColor: '#38bdf8', fillOpacity: currentOpacity * 0.55 },
+      sud22227:{ color: '#be185d', weight: 1.5, fillColor: '#ec4899', fillOpacity: currentOpacity * 0.50 }
+    };
+  }
+
+function buildPopup(d) {
+    if (PUBLIC_MODE) {
+      return `
+        <strong>Tablaje ${d.tab || 'n/c'}</strong><br>
+        <span style="color:#64748b;font-size:10px">contact : ${CONTACT_EMAIL}</span>
+      `;
+    }
+    const cls = d.deduced ? 'ded' : 'src';
+    const lines = [
+      `<span class="${cls}">Tablaje ${d.tab || 'n/c'}</span>${d.lot ? ` (Lot ${d.lot})` : ''}`,
+      `Folio : <span class="${cls}">${d.folio || 'à vérif.'}</span>`,
+      `Surface : <span class="${cls}">${d.surf || 'n/c'}</span>`,
+      `Dimensions : <span class="${cls}">${d.dims || 'n/c'}</span>`,
+      `Propriétaire : <span class="${cls}">${d.owner || 'Terrea (libre)'}</span>`
+    ];
+    if (d.note) lines.push(`<span class="ded">${d.note}</span>`);
+    return lines.join('<br>');
+  }
+
+  function drawPolyLot(pts, style, info, centerLL, lblText) {
+    L.polygon(polyCoords(pts), style).bindPopup(buildPopup(info)).addTo(overlayGroup);
+    if (lblText) addTablajeLabel(centerLL, lblText);
+  }
+
+  function drawRectLot(x, y, w, h, style, info, lblText) {
+    L.polygon(rectCoords(x, y, w, h), style).bindPopup(buildPopup(info)).addTo(overlayGroup);
+    if (lblText) addTablajeLabel(rectCenter(x, y, w, h), lblText);
+  }
+
+  // =========================================================================
+  // 4. FONCTIONS DE DESSIN PAR SECTEUR
+  // =========================================================================
+function drawVoirie22223(S) {
+    const xO  = CONFIG.dx22563; // 90 m : bord Ouest de 22223 (contre 22563 / ex-2884-B)
+    const xE  = CONFIG.xIlotEst; // 224 m : alignement Est des rues internes
+    const xNE = 342;             // 90 + 230 + 9,97 + ~12 m de courbes NE
+
+// Contour extérieur du Tablaje 22223 (Folio 1442892 – 28 523,79 m²)
+    // PLEIN = rues (xE -> xE + 95..114) | CREUX = îlots Est-A à Est-G (alignés à xE)
+    const poly22223 = [
+      // --- 1. BORD NORD (d'Est en Ouest) : courbe NE 9,80 + 3,41 | droit 9,97 + 230,00 m ---
+      [xNE,         11.20],
+      [xNE - 6.80,   3.20],
+      [xNE - 9.97,   0.00],
+      [xNE - 22.00,  0.00],
+      [xO,           0.00],
+
+      // --- 2. BORD OUEST (vers le Sud) : 531,41 m ---
+      [xO, 531.41],
+
+      // --- 3. BORD SUD (courbes 89,64 + 108,93 m vers l'Est) ---
+      [xO + 15.60,  542.00],
+      [xO + 60.00,  540.50],
+      [xO + 89.64,  539.20],
+      [xO + 145.00, 536.20],
+      [xO + 198.40, 531.00],
+
+      // --- 4. DÉCROCHÉ SUD-EST (contour de 22227 puis 22226) ---
+      [xO + 192.00, 550.50],
+      [xO + 183.87, 567.40],
+      [xO + 200.47, 567.40],
+      [xO + 225.00, 542.00],
+      [xO + 240.00, 528.00],
+      [xO + 244.83, 528.00],
+      [xO + 244.83, 512.00],
+
+      // --- 5. RUE SUD -> CREUX ÎLOT EST-A (y = 436 à 512) ---
+      [xE,          512.00],
+      [xE,          436.00],
+
+      // --- 6. RUE ENTRE EST-A ET EST-B (y = 426 à 436, PLEINE jusqu'à 95 m) ---
+      [xE + 94.74,  436.00],
+      [xE + 95.33,  426.00],
+      [xE,          426.00],
+
+      // --- 7. CREUX ÎLOT EST-B (y = 366 à 426) ---
+      [xE,          366.00],
+
+      // --- 8. RUE ENTRE EST-B ET EST-C (y = 356 à 366, PLEINE) ---
+      [xE + 95.05,  366.00],
+      [xE + 96.64,  356.00],
+      [xE,          356.00],
+
+      // --- 9. CREUX ÎLOT EST-C (y = 296 à 356) ---
+      [xE,          296.00],
+
+      // --- 10. RUE ENTRE EST-C ET EST-D (y = 286 à 296, PLEINE) ---
+      [xE + 95.88,  296.00],
+      [xE + 102.82, 286.00],
+      [xE,          286.00],
+
+      // --- 11. CREUX ÎLOT EST-D (y = 226 à 286) ---
+      [xE,          226.00],
+
+      // --- 12. RUE ENTRE EST-D ET EST-E (y = 216 à 226, PLEINE) ---
+      [xE + 101.00, 226.00],
+      [xE + 111.01, 216.00],
+      [xE,          216.00],
+
+      // --- 13. CREUX ÎLOT EST-E (y = 156 à 216) ---
+      [xE,          156.00],
+
+      // --- 14. RUE ENTRE EST-E ET EST-F (y = 146 à 156, PLEINE) ---
+      [xE + 109.49, 156.00],
+      [xE + 114.78, 146.00],
+      [xE,          146.00],
+
+      // --- 15. CREUX ÎLOT EST-F (y = 86 à 146) ---
+      [xE,           86.00],
+
+      // --- 16. RUE ENTRE EST-F ET EST-G (y = 76 à 86, PLEINE) ---
+      [xE + 114.33,  86.00],
+      [xE + 114.50,  76.00],
+      [xE,           76.00],
+
+      // --- 17. CREUX ÎLOT EST-G (y = 16 à 76) & RUE NORD (y = 0 à 16, PLEINE) ---
+      [xE,           16.00],
+      [xE + 111.88,  16.00],
+      [xNE,          11.20]
+    ];
+
+
+    drawPolyLot(poly22223, S.voirie, {
+      tab: '22223 (Vialidad)', folio: '1442892', surf: '28 523,79 m²',
+      dims: 'Ouest 531,41 m • Nord 230 + 9,97 + courbes NE • 7 encoches Est (94,74 à 114,78 m)',
+      owner: 'Voirie',
+      note: 'Contour calé sur l\'acte INSEJUPY (courbes NE, décroché 22227/22226 et rues 15,84–16,06 m)'
+    });
+    addLabel(rectCenter(0, -14, 230, 14), 'Voirie <span class="src">22223</span> (<span class="src">1442892</span>) : <span class="ded">~230</span> × <span class="src">531,41 m</span>');
+
+    // Rangée Nord vérifiée (inchangée)
+    const dxNord = 112;
+
+    // 2884-C (angle NE/SE de la bande Nord, folio 1407838, 535,46 m²)
+    drawPolyLot([
+      [210.8 + dxNord,  -30],    // NO
+      [230.0 + dxNord,  -30],    // NE (N = 19,20 m)
+      [230.0 + dxNord,  -8.85],  // E droit = 21,15 m
+      [226.5 + dxNord,  -3.0],   // courbe 9,80 m
+      [220.77 + dxNord,  0.0],   // courbe 3,41 m -> bord Sud 22223
+      [210.8 + dxNord,   0.0]    // SO (S = 9,97 m, O = 30 m)
+    ], S.libre, {
+      tab: '2884-C', folio: '1407838', surf: '535,46 m²',
+      dims: 'N 19,20 / O 30 / S 9,97 / courbes 3,41 + 9,80 / E 21,15 m',
+      owner: 'Terrea (libre)',
+      note: 'N rue sans nom / E 2884-D / S 22223 / O 22000'
+    }, rectCenter(210.8 + dxNord, -30, 19.2, 30), '2884-C');
+
+    // Les 23 lots rectangulaires continus à l'Ouest de 2884-C (10 × 30 m chacun)
+    const northLots = [
+      { tab: '22000', folio: '1442425', x: 200.8, owner: 'Terrea (libre)', sold: false },
+      { tab: '22001', folio: '1442426', x: 190.8, owner: 'Terrea (libre)', sold: false },
+      { tab: '22002', folio: '1442427', x: 180.8, owner: 'Terrea (libre)', sold: false },
+      { tab: '22003', folio: '1442428', x: 170.8, owner: 'Vendu (22/10/2025, inscr. 3807820)', sold: true },
+      { tab: '22004', folio: 'à vérif.', x: 160.8, owner: 'non vérifié', deduced: true },
+      { tab: '22005', folio: '1442430', x: 150.8, owner: 'Terrea (libre)', sold: false },
+      { tab: '22006', folio: 'à vérif.', x: 140.8, owner: 'non vérifié', deduced: true },
+      { tab: '22007', folio: '1442432', x: 130.8, owner: 'PDF corrompu', deduced: true },
+      { tab: '22008', folio: 'à vérif.', x: 120.8, owner: 'non vérifié', deduced: true },
+      { tab: '22009', folio: '1442434', x: 110.8, owner: 'Vendu (14/07/2023, inscr. 3309918)', sold: true },
+      { tab: '22010', folio: 'à vérif.', x: 100.8, owner: 'non vérifié', deduced: true },
+      { tab: '22011', folio: '1442436', x: 90.8,  owner: 'Terrea (libre)', sold: false },
+      { tab: '22012', folio: 'à vérif.', x: 80.8,  owner: 'non vérifié', deduced: true },
+      { tab: '22013', folio: '1442438', x: 70.8,  owner: 'Vendu (08/05/2026, inscr. 3914015)', sold: true },
+      { tab: '22014', folio: 'à vérif.', x: 60.8,  owner: 'non vérifié', deduced: true },
+      { tab: '22015', folio: '1442440', x: 50.8,  owner: 'Vendu (28/06/2024, inscr. 3542229)', sold: true },
+      { tab: '22016', folio: 'à vérif.', x: 40.8,  owner: 'non vérifié', deduced: true },
+      { tab: '22017', folio: '1442442', x: 30.8,  owner: 'PDF corrompu', deduced: true },
+      { tab: '22018', folio: 'à vérif.', x: 20.8,  owner: 'non vérifié', deduced: true },
+      { tab: '22019', folio: 'à vérif.', x: 10.8,  owner: 'non vérifié', deduced: true },
+      { tab: '22020', folio: '1442445', x: 0.8,   owner: 'Vendu (08/06/2023, inscr. 3292303)', sold: true },
+      { tab: '22021', folio: '1442446', x: -9.2,  owner: 'Terrea (libre)', sold: false },
+      { tab: '22022', folio: '1442447', x: -19.2, owner: 'Terrea (libre)', sold: false }
+    ];
+    northLots.forEach(nl => {
+      const st = nl.deduced ? S.deduit : (nl.sold ? S.vendu : S.libre);
+      drawRectLot(nl.x + dxNord, -30, 10, 30, st, { ...nl, surf: '300 m²', dims: '10 × 30 m' }, nl.tab);
+      addLabel(rectCenter(nl.x + dxNord, -30, 10, 30), `<span class="src">${nl.tab}</span>`, 'small');
+    });
+
+    // 2884-D (folio 1407839, 378,38 m², 12,61 × 30 m, vendu) — calé au Nord-Est de 21748
+    const x2884D = CONFIG.x21748 + 120 - 12.61;
+    drawRectLot(x2884D, -30, 12.61, 30, S.vendu, {
+      tab: '2884-D', folio: '1407839', surf: '378,38 m²',
+      dims: '12,61 × 30 m',
+      owner: 'Ana Maria Lucas Navarro (inscr. 3896407, 30/03/2026)',
+      note: 'N rue sans nom / E 2884-E / S 21748 (voirie) / O 21460'
+    }, '2884-D');
+    addLabel(rectCenter(x2884D, -30, 12.61, 30), '<span class="src">2884-D</span>', 'small');
+  }
+
+  function drawSecteur22563(S) {
+    const dx = CONFIG.dx22563;
+    const poly22563 = [
+      [0 + dx, -30], [-255.20 + dx, -30], [-262 + dx, 4.4], [-295 + dx, 262],
+      [-290 + dx, 288], [-252 + dx, 498], [-244.98 + dx, 556.8], [0 + dx, 556.8]
+    ];
+    drawPolyLot(poly22563, { ...S.voirie, dashArray: '6,4', fillOpacity: currentOpacity * 0.35 }, {
+      tab: '22563 (Vialidad ex 2884-B)', folio: '1437115', surf: '42 149,03 m²',
+      dims: 'N 255,20 m • E 586,80 m • S 244,98 m', owner: 'Voirie (15 îlots)'
+    });
+
+    // P10 à P15
+    for (let i = 0; i < 6; i++) {
+      const pNum = 15 - i;
+      const yTop = 16 + i * CONFIG.pasIlot;
+      drawPolyLot(roundedRect(-114 + dx, yTop, 108, 54, 3), S.voirie2, {
+        tab: `Polígono P${pNum} (22563)`, folio: '1437115', surf: 'n/c',
+        dims: '108 × 54 m droits • 4 courbes de 4,71 m (r = 3 m)', owner: 'Voirie'
+      });
+    }
+
+    // P9
+    const yP9 = 16 + 6 * CONFIG.pasIlot;
+    const polyP9 = [
+      [-111 + dx, yP9], [-3 + dx, yP9], [-0.9 + dx, yP9 + 0.9], [0 + dx, yP9 + 3],
+      [0 + dx, yP9 + 69.84], [-1.5 + dx, yP9 + 74.5], [-5 + dx, yP9 + 77],
+      [-40.6 + dx, yP9 + 78.2], [-108 + dx, yP9 + 80.5], [-112.5 + dx, yP9 + 78],
+      [-114 + dx, yP9 + 73.7], [-114 + dx, yP9 + 3], [-113.1 + dx, yP9 + 0.9]
+    ];
+    drawPolyLot(polyP9, S.voirie2, {
+      tab: 'Polígono P9 (22563)', folio: '1437115', surf: 'n/c',
+      dims: 'N 108 m • E 66,84 m (SE 7,94 m) • O 27 + 41,68 m (SO 7,50 m)', owner: 'Voirie'
+    });
+
+// --- P9 (y = 436) : rangée Nord complète (partielle) ---
+    const x22543 = dx - 114; // -24 (bord Ouest exact de P9)
+    drawPolyLot([
+      [x22543 + 3,    yP9],
+      [x22543 + 17,   yP9],
+      [x22543 + 17,   yP9 + 30],
+      [x22543,        yP9 + 30],
+      [x22543,        yP9 + 3],
+      [x22543 + 0.9,  yP9 + 0.9]
+    ], S.vendu, {
+      tab: '22543', lot: '274', folio: '1437086', surf: '508,07 m²',
+      dims: 'N 14 + courbe NO 4,71 / O 27 / S 17 / E 30 m',
+      owner: 'Vendu (04/07/2022, inscr. 3090201)',
+      note: 'N et O 22563 / E 22542 / S 22557'
+    }, rectCenter(x22543, yP9, 17, 30), '22543');
+
+    // Bloc à l'Ouest de P9 (y = 436) : angle NE 22544 (vendu), séparé par la rue de 10 m
+    const x22544 = x22543 - 10 - 15; // -49
+    drawPolyLot([
+      [x22544,        yP9],
+      [x22544 + 12,   yP9],
+      [x22544 + 14.1, yP9 + 0.9],
+      [x22544 + 15,   yP9 + 3],
+      [x22544 + 15,   yP9 + 30],
+      [x22544,        yP9 + 30]
+    ], S.vendu, {
+      tab: '22544', lot: '275', folio: '1437088', surf: '448,07 m²',
+      dims: 'N 12 + courbe NE 4,71 / E 27 / S 15 / O 30 m',
+      owner: 'Vendu (14/08/2025, inscr. 3763372)',
+      note: 'N et E 22563 / S 22558 / O 22545'
+    }, rectCenter(x22544, yP9, 15, 30), '22544');
+
+
+
+    // P9 (y = 436) : angle NE 22534 (vendu)
+    const x22534 = dx - 17; // 73
+    drawPolyLot([
+      [x22534,        yP9],
+      [x22534 + 14,   yP9],
+      [x22534 + 16.1, yP9 + 0.9],
+      [x22534 + 17,   yP9 + 3],
+      [x22534 + 17,   yP9 + 30],
+      [x22534,        yP9 + 30]
+    ], S.vendu, {
+      tab: '22534', lot: '265', folio: '1437073', surf: '508,07 m²',
+      dims: 'N 14 + courbe NE 4,71 / E 27 / S 17 / O 30 m',
+      owner: 'Vendu (09/11/2023, inscr. 3378038)',
+      note: 'N 22563 / E 2884-C / S 22553 / O 22535'
+    }, rectCenter(x22534, yP9, 17, 30), '22534');
+
+    // P9 (y = 436) : lots 22535, 22536, 22538, 22540
+    const p9NordLots = [
+      { tab: '22535', lot: '266', folio: '1437074', x: x22534 - 10, sold: true,  owner: 'Vendu (27/02/2026, inscr. 3881495)', note: 'N 22563 / E 22534 / S 22553 / O 22536' },
+      { tab: '22536', lot: '267', folio: '1437075', x: x22534 - 20, sold: true,  owner: 'Vendu (02/03/2026, inscr. 3885489)', note: 'N 22563 / E 22535 / S 22554 / O 22537' },
+      { tab: '22538', lot: '269', folio: '1437078', x: x22534 - 40, sold: false, owner: 'Terrea (libre)', note: 'N 22563 / E 22537 / S 22555 / O 22539' },
+      { tab: '22540', lot: '271', folio: '1437082', x: x22534 - 60, sold: false, owner: 'Terrea (libre)', note: 'N 22563 / E 22539 / S 22556 / O 22541' }
+    ];
+    p9NordLots.forEach(l => {
+      drawRectLot(l.x, yP9, 10, 30, l.sold ? S.vendu : S.libre, {
+        ...l, surf: '300 m²', dims: '10 × 30 m'
+      }, l.tab);
+    });
+
+    // --- P9 (y = 466) : rangée Sud complète (22553 à 22557, total = 114 m) ---
+    const yP9_S = yP9 + 30; // 466
+    const x22553 = dx - 27; // 63..90
+    drawPolyLot([
+      [x22553,         yP9_S],
+      [x22553 + 27,    yP9_S],
+      [x22553 + 27,    yP9_S + 49.84],
+      [x22553 + 21.93, yP9_S + 54.09],
+      [x22553,         yP9_S + 54.09]
+    ], S.vendu, {
+      tab: '22553', lot: '284', folio: '1437101', surf: '1 468,31 m²',
+      dims: 'N 27 / O 54,09 / S 21,93 + courbe SE 7,94 / E 49,84 m',
+      owner: 'Vendu (22/04/2025, inscr. 3715465)',
+      note: 'N 22534 + 22535 / E 2884-C / S 22563 / O 22554'
+    }, rectCenter(x22553, yP9_S, 27, 52), '22553');
+
+    const x22554 = x22553 - 20; // 43..63
+    drawPolyLot([
+      [x22554,        yP9_S],
+      [x22554 + 20,   yP9_S],
+      [x22554 + 20,   yP9_S + 54.09],
+      [x22554 - 0.04, yP9_S + 52.78]
+    ], S.vendu, {
+      tab: '22554', lot: '285', folio: '1437102', surf: '1 069,66 m²',
+      dims: 'N 20 / O 52,78 / S 20,04 / E 54,09 m',
+      owner: 'Vendu (11/04/2024, inscr. 3464982)',
+      note: 'N 22536 + 22537 / E 22553 / S 22563 / O 22555'
+    }, rectCenter(x22554, yP9_S, 20, 53.5), '22554');
+
+    const x22555 = x22554 - 20; // 23..43
+    drawPolyLot([
+      [x22555,      yP9_S],
+      [x22555 + 20, yP9_S],
+      [x22555 + 20, yP9_S + 52.78],
+      [x22555,      yP9_S + 50.86]
+    ], S.libre, {
+      tab: '22555', lot: '286', folio: '1437103', surf: '1 037,44 m²',
+      dims: 'N 20 / O 50,86 / S 20,09 / E 52,78 m',
+      owner: 'Terrea (libre)',
+      note: 'N 22538 + 22539 / E 22554 / S 22563 / O 22556'
+    }, rectCenter(x22555, yP9_S, 20, 51.8), '22555');
+
+    const x22556 = x22555 - 20; // 3..23
+    drawPolyLot([
+      [x22556,      yP9_S],
+      [x22556 + 20, yP9_S],
+      [x22556 + 20, yP9_S + 50.86],
+      [x22556,      yP9_S + 48.60]
+    ], S.libre, {
+      tab: '22556', lot: '287', folio: '1437105', surf: '994,21 m²',
+      dims: 'N 20 / O 48,60 / S 13,16 + 6,97 / E 50,86 m',
+      owner: 'Terrea (libre)',
+      note: 'N 22540 + 22541 / E 22555 / S 22563 / O 22557'
+    }, rectCenter(x22556, yP9_S, 20, 49.7), '22556');
+
+    const x22557 = x22556 - 27; // -24..3
+    drawPolyLot([
+      [x22557,       yP9_S],
+      [x22557 + 27,  yP9_S],
+      [x22557 + 27,  yP9_S + 48.60],
+      [x22557 + 5.0, yP9_S + 46.50],
+      [x22557,       yP9_S + 41.68]
+    ], S.libre, {
+      tab: '22557', lot: '288', folio: '1437107', surf: '1 274,96 m²',
+      dims: 'N 27 / O 41,68 + courbe SO 7,50 / S 22,16 + 6,43 / E 48,60 m',
+      owner: 'Terrea (libre)',
+      note: 'N 22542 + 22543 / E 22556 / S et O 22563'
+    }, rectCenter(x22557, yP9_S, 27, 45), '22557');
+
+// --- Bloc à l'Ouest de P9 : rangée Sud complète (22558 à 22562, total = 101,96 m) + 22552 (angle NO) ---
+    const xBlocO_E = x22544 + 15; // -34
+
+    // 22558 (angle SE, 946,34 m², vendu)
+    const x22558 = xBlocO_E - 20.98; // -54.98..-34
+    drawPolyLot([
+      [x22558,         yP9_S],
+      [xBlocO_E,       yP9_S],
+      [xBlocO_E,       yP9_S + 40.56],
+      [xBlocO_E - 5.2, yP9_S + 45.07],
+      [x22558,         yP9_S + 45.07]
+    ], S.vendu, {
+      tab: '22558', lot: '289', folio: '1437108', surf: '946,34 m²',
+      dims: 'N 20,98 / O 45,07 / S 15,78 + courbe SE 8,06 / E 40,56 m',
+      owner: 'Vendu (31/10/2023, inscr. 3373064)',
+      note: 'N 22544 + 22545 / E et S 22563 / O 22559'
+    }, rectCenter(x22558, yP9_S, 20.98, 43), '22558');
+
+    // 22559 (899,47 m², vendu)
+    const x22559 = x22558 - 20; // -74.98..-54.98
+    drawPolyLot([
+      [x22559,      yP9_S],
+      [x22559 + 20, yP9_S],
+      [x22559 + 20, yP9_S + 45.07],
+      [x22559,      yP9_S + 44.97]
+    ], S.vendu, {
+      tab: '22559', lot: '290', folio: '1437110', surf: '899,47 m²',
+      dims: 'N 20 / O 44,97 / S 20 / E 45,07 m',
+      owner: 'Vendu (11/07/2024, inscr. 3517124)',
+      note: 'N 22545 + 22546 + 22547 / E 22558 / S 22563 / O 22560'
+    }, rectCenter(x22559, yP9_S, 20, 45), '22559');
+
+    // 22560 (903,10 m², vendu)
+    const x22560 = x22559 - 20; // -94.98..-74.98
+    drawPolyLot([
+      [x22560,      yP9_S],
+      [x22560 + 20, yP9_S],
+      [x22560 + 20, yP9_S + 44.97],
+      [x22560,      yP9_S + 45.44]
+    ], S.vendu, {
+      tab: '22560', lot: '291', folio: '1437111', surf: '903,10 m²',
+      dims: 'N 20 / O 45,44 / S 20,01 / E 44,97 m',
+      owner: 'Vendu (17/04/2023, inscr. 3301579)',
+      note: 'N 22547 + 22548 + 22549 / E 22559 / S 22563 / O 22561'
+    }, rectCenter(x22560, yP9_S, 20, 45.2), '22560');
+
+    // 22561 (918,13 m², vendu)
+    const x22561 = x22560 - 20; // -114.98..-94.98
+    drawPolyLot([
+      [x22561,      yP9_S],
+      [x22561 + 20, yP9_S],
+      [x22561 + 20, yP9_S + 45.44],
+      [x22561,      yP9_S + 46.47]
+    ], S.vendu, {
+      tab: '22561', lot: '292', folio: '1437112', surf: '918,13 m²',
+      dims: 'N 20 / O 46,47 / S 20,03 / E 45,44 m',
+      owner: 'Vendu (17/04/2023, inscr. 3301580)',
+      note: 'N 22549 + 22550 + 22551 / E 22560 / S 22563 / O 22562'
+    }, rectCenter(x22561, yP9_S, 20, 46), '22561');
+
+    // 22552 (angle NO, 492,44 m², libre) — recalé exact à x22561 - 20.98 (-135.96)
+    const x22552 = x22561 - 20.98;
+    drawPolyLot([
+      [x22552 + 3.8,   yP9],
+      [x22552 + 16.97, yP9],
+      [x22552 + 16.97, yP9 + 30],
+      [x22552,         yP9 + 30],
+      [x22552,         yP9 + 2.94],
+      [x22552 + 1.0,   yP9 + 0.9]
+    ], S.libre, {
+      tab: '22552', lot: '283', folio: '1437100', surf: '492,44 m²',
+      dims: 'N 13,17 + courbe NO 4,66 / O 27,06 / S 16,97 / E 30 m',
+      owner: 'Terrea (libre)',
+      note: 'N et O 22563 / E 22551 / S 22562'
+    }, rectCenter(x22552, yP9, 16.97, 30), '22552');
+
+    // 22562 (angle SO, 1 049,92 m², libre) — directement sous 22552
+    drawPolyLot([
+      [x22552,         yP9_S],
+      [x22552 + 20.98, yP9_S],
+      [x22552 + 20.98, yP9_S + 46.47],
+      [x22552 + 2.78,  yP9_S + 46.47],
+      [x22552,         yP9_S + 42.61]
+    ], S.libre, {
+      tab: '22562', lot: '293', folio: '1437113', surf: '1 049,92 m²',
+      dims: 'N 20,98 / O 42,61 + courbe SO 8,72 / S 18,20 / E 46,47 m',
+      owner: 'Terrea (libre)',
+      note: 'N 22551 + 22552 / E 22561 / S et O 22563'
+    }, rectCenter(x22552, yP9_S, 20.98, 44.5), '22562');
+
+
+// Rangée Nord vérifiée de l'étape 4 (22563) : 2884-B est le lot 1, collé à 2884-C à l'Est
+    const etape4Nord = [
+      { tab: '2884-B', lot: '1',  folio: '1407837', x: dx - 10,  sold: false, owner: 'Terrea (libre)', note: 'N rue sans nom / E 2884-C / S 22563 / O 22271' },
+      { tab: '22271',  lot: '2',  folio: '1436808', x: dx - 20,  sold: false, owner: 'Terrea (libre)', note: 'N rue sans nom / E 2884-B / S 22563 / O 22272' },
+      { tab: '22280',  lot: '11', folio: '1436817', x: dx - 110, sold: true,  owner: 'Vendu (25/03/2026, inscr. 3891232)', note: 'N rue sans nom / E 22279 / S 22563 / O 22281' },
+      { tab: '22281',  lot: '12', folio: '1436818', x: dx - 120, sold: false, owner: 'Terrea (libre)', note: 'N rue sans nom / E 22280 / S 22563 / O 22282' },
+      { tab: '22290',  lot: '21', folio: '1436827', x: dx - 210, sold: false, owner: 'Terrea (libre)', note: 'N rue sans nom / E 22289 / S 22563 / O 22291' },
+      { tab: '22291',  lot: '22', folio: '1436828', x: dx - 220, sold: true,  owner: 'Vendu (03/09/2025, inscr. 3771486)', note: 'N rue sans nom / E 22290 / S 22563 / O 22292' }
+    ];
+    etape4Nord.forEach(l => {
+      drawRectLot(l.x, -30, 10, 30, l.sold ? S.vendu : S.libre, {
+        ...l, surf: '300 m²', dims: '10 × 30 m'
+      }, l.tab);
+    });
+
+// --- P15 (secteur 22563) : rangée Nord vérifiée (y = 16) ---
+    const yP15 = 16;
+    const xP15_E = dx - 17; // bord Ouest de 22293 (dx = 90 -> 73..90)
+
+    // 22293 (angle NE de P15, 508,07 m²)
+    drawPolyLot([
+      [xP15_E,        yP15],
+      [xP15_E + 14,   yP15],
+      [xP15_E + 16.1, yP15 + 0.9],
+      [xP15_E + 17,   yP15 + 3],
+      [xP15_E + 17,   yP15 + 30],
+      [xP15_E,        yP15 + 30]
+    ], S.libre, {
+      tab: '22293', lot: '24', folio: '1436830', surf: '508,07 m²',
+      dims: 'N 14 + courbe NE 4,71 / E 27 / S 17 / O 30 m',
+      owner: 'Terrea (libre)', note: 'N 22563 / E 2884-C / S 22313 / O 22295'
+    }, rectCenter(xP15_E, yP15, 17, 30), '22293');
+
+// --- P15 (secteur 22563) : rangée Nord complète (y = 16) + angle SE 22313 (y = 46) ---
+    const p15NordLots = [
+      { tab: '22295', lot: '26', folio: '1436832', x: xP15_E - 10, sold: false, owner: 'Terrea (libre)', note: 'N 22563 / E 22294 / S 22315 / O 22296' },
+      { tab: '22296', lot: '27', folio: '1436833', x: xP15_E - 20, sold: false, owner: 'Terrea (libre)', note: 'N 22563 / E 22295 / S 22316 / O 22297' },
+      { tab: '22297', lot: '28', folio: '1436834', x: xP15_E - 30, sold: true,  owner: 'Vendu (27/07/2026, inscr. 3945731)', note: 'N 22563 / E 22296 / S 22317 / O 22298' },
+      { tab: '22298', lot: '29', folio: '1436835', x: xP15_E - 40, sold: true,  owner: 'Vendu (27/07/2026, inscr. 3950374)', note: 'N 22563 / E 22297 / S 22318 / O 22299' },
+      { tab: '22299', lot: '30', folio: '1436836', x: xP15_E - 50, sold: false, owner: 'Terrea (libre)', note: 'N 22563 / E 22298 / S 22319 / O 22300' },
+      { tab: '22300', lot: '31', folio: '1436837', x: xP15_E - 60, sold: true,  owner: 'Vendu (09/05/2023, inscr. 3282939)', note: 'N 22563 / E 22299 / S 22320 / O 22301' },
+      { tab: '22301', lot: '32', folio: '1436838', x: xP15_E - 70, sold: true,  owner: 'Vendu (15/06/2023, inscr. 3293881)', note: 'N 22563 / E 22300 / S 22321 / O 22302' }
+    ];
+    p15NordLots.forEach(l => {
+      drawRectLot(l.x, yP15, 10, 30, l.sold ? S.vendu : S.libre, {
+        ...l, surf: '300 m²', dims: '10 × 30 m'
+      }, l.tab);
+    });
+
+    // 22302 (angle NO de P15, 508,07 m², vendu)
+    const x22302 = xP15_E - 87;
+    drawPolyLot([
+      [x22302 + 3,    yP15],
+      [x22302 + 17,   yP15],
+      [x22302 + 17,   yP15 + 30],
+      [x22302,        yP15 + 30],
+      [x22302,        yP15 + 3],
+      [x22302 + 0.9,  yP15 + 0.9]
+    ], S.vendu, {
+      tab: '22302', lot: '33', folio: '1436839', surf: '508,07 m²',
+      dims: 'N 14 + courbe NO 4,71 / O 27 / S 17 / E 30 m',
+      owner: 'Vendu (22/03/2023, inscr. 3250977)',
+      note: 'N et O 22563 / E 22301 / S 22322'
+    }, rectCenter(x22302, yP15, 17, 30), '22302');
+
+    // 22313 (angle SE de P15, sous 22293, 508,07 m², libre)
+    const yP15_S = yP15 + 30;
+    drawPolyLot([
+      [xP15_E,        yP15_S],
+      [xP15_E + 17,   yP15_S],
+      [xP15_E + 17,   yP15_S + 27],
+      [xP15_E + 16.1, yP15_S + 29.1],
+      [xP15_E + 14,   yP15_S + 30],
+      [xP15_E,        yP15_S + 30]
+    ], S.libre, {
+      tab: '22313', lot: '44', folio: '1436850', surf: '508,07 m²',
+      dims: 'N 17 / O 30 / S 14 + courbe SE 4,71 / E 27 m',
+      owner: 'Terrea (libre)',
+      note: 'N 22293 / E 2884-C / S 22563 / O 22314'
+    }, rectCenter(xP15_E, yP15_S, 17, 30), '22313');
+
+// --- 22292 (lot 23, folio 1436829) : angle SO de la rangée Nord (à l'Ouest de 22291) ---
+    const x22292 = dx - 239.2; // 22291 est à dx - 220 (10 m) -> bord Ouest de 22292 = dx - 239.2
+    drawPolyLot([
+      [x22292,        -30],    // NO
+      [x22292 + 19.2, -30],    // NE (N = 19,20 m, contre 22291)
+      [x22292 + 19.2,   0],    // SE (E = 30 m)
+      [x22292 + 9.23,   0],    // S droit = 9,97 m
+      [x22292 + 3.5,   -3.0],  // courbe 3,41 m + 9,80 m
+      [x22292,         -8.85]  // O droit = 21,15 m
+    ], S.libre, {
+      tab: '22292', lot: '23', folio: '1436829', surf: '535,46 m²',
+      dims: 'N 19,20 / O 21,15 / courbes 9,80 + 3,41 / S 9,97 / E 30 m',
+      owner: 'Terrea (libre)',
+      note: 'N rue sans nom / E 22291 / S et O 22563'
+    }, rectCenter(x22292, -30, 19.2, 30), '22292');
+
+// --- 22303 (lot 34) & 22304 (lot 35) : à l'Ouest de 22302, séparés par la rue de 10 m ---
+    const x22303 = x22302 - 10 - 15; // -14 - 10 - 15 = -39 (bord Est à -24, rue de 10 m avant 22302 à -14)
+    drawPolyLot([
+      [x22303,        yP15],
+      [x22303 + 12,   yP15],
+      [x22303 + 14.1, yP15 + 0.9],
+      [x22303 + 15,   yP15 + 3],
+      [x22303 + 15,   yP15 + 30],
+      [x22303,        yP15 + 30]
+    ], S.libre, {
+      tab: '22303', lot: '34', folio: '1436840', surf: '448,07 m²',
+      dims: 'N 12 + courbe NE 4,71 / E 27 / S 15 / O 30 m',
+      owner: 'Terrea (libre)',
+      note: 'N et E 22563 / S 22314 / O 22304'
+    }, rectCenter(x22303, yP15, 15, 30), '22303');
+
+    drawRectLot(x22303 - 10, yP15, 10, 30, S.libre, {
+      tab: '22304', lot: '35', folio: '1436841', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Terrea (libre)',
+      note: 'N 22563 / E 22303 / S 22324'
+    }, '22304');
+// --- 22322 (lot 53, folio 1436859) : angle SO de P15, sous 22302 ---
+    drawPolyLot([
+      [x22302,       yP15_S],
+      [x22302 + 17,  yP15_S],
+      [x22302 + 17,  yP15_S + 30],
+      [x22302 + 3,   yP15_S + 30],
+      [x22302 + 0.9, yP15_S + 29.1],
+      [x22302,       yP15_S + 27]
+    ], S.libre, {
+      tab: '22322', lot: '53', folio: '1436859', surf: '508,07 m²',
+      dims: 'N 17 / O 27 + courbe SO 4,71 / S 14 / E 30 m',
+      owner: 'Terrea (libre)',
+      note: 'N 22302 / E 22321 / S et O 22563'
+    }, rectCenter(x22302, yP15_S, 17, 30), '22322');
+
+// --- 22323 (lot 54, folio 1436860) : angle SE du bloc Ouest, sous 22303 ---
+    drawPolyLot([
+      [x22303,        yP15_S],
+      [x22303 + 15,   yP15_S],
+      [x22303 + 15,   yP15_S + 27],
+      [x22303 + 14.1, yP15_S + 29.1],
+      [x22303 + 12,   yP15_S + 30],
+      [x22303,        yP15_S + 30]
+    ], S.libre, {
+      tab: '22323', lot: '54', folio: '1436860', surf: '448,07 m²',
+      dims: 'N 15 / O 30 / S 12 + courbe SE 4,71 / E 27 m',
+      owner: 'Terrea (libre)',
+      note: 'N 22303 / E et S 22563 / O 22324'
+    }, rectCenter(x22303, yP15_S, 15, 30), '22323');
+
+// --- 22312 (lot 43, folio 1436849) : angle NO du bloc Ouest ---
+    // 7 lots de 10 m (22305 à 22311) = 70 m tout rond entre le bord Ouest de 22304 (x22303 - 10)
+    // et le bord Est de 22312 (x22312 + 23.21)
+    const x22312 = (x22303 - 10) - 70 - 23.21; // x22303 - 103.21
+    drawPolyLot([
+      [x22312 + 12.27, yP15],          // départ courbe NO (N = 10,94 m)
+      [x22312 + 23.21, yP15],          // NE (E = 30 m, contre 22311)
+      [x22312 + 23.21, yP15 + 30],     // SE (S = 23,21 m)
+      [x22312,         yP15 + 30],     // SO
+      [x22312,         yP15 + 11.16],  // O droit = 18,84 m
+      [x22312 + 2.0,   yP15 + 6.9],    // courbe 2,88 m
+      [x22312 + 9.0,   yP15 + 0.9]     // courbes 9,85 + 3,41 m
+    ], S.libre, {
+      tab: '22312', lot: '43', folio: '1436849', surf: '610,48 m²',
+      dims: 'N 10,94 / courbes NO 3,41 + 9,85 + 2,88 / O 18,84 / S 23,21 / E 30 m',
+      owner: 'Terrea (libre)',
+      note: 'N et O 22563 / E 22311 / S 22332 + 22333'
+    }, rectCenter(x22312, yP15, 23.21, 30), '22312');
+
+// --- 22333 (lot 64, folio 1436870) : angle SO, suit automatiquement x22312 ---
+    drawPolyLot([
+      [x22312,         yP15_S],
+      [x22312 + 13.21, yP15_S],
+      [x22312 + 13.21, yP15_S + 30],
+      [x22312 + 1.4,   yP15_S + 30],
+      [x22312 + 0.4,   yP15_S + 28.5],
+      [x22312,         yP15_S + 26.91]
+    ], S.libre, {
+      tab: '22333', lot: '64', folio: '1436870', surf: '422,36 m²',
+      dims: 'N 13,21 / O 26,91 + courbe SO 4,85 / S 11,81 / E 30 m',
+      owner: 'Terrea (libre)',
+      note: 'N et E 22332 / S et O 22563'
+    }, rectCenter(x22312, yP15_S, 13.21, 30), '22333');
+
+
+
+    // --- 22353 (lot 84, folio 1436890) : bloc inférieur (y = 86, rangée Nord) ---
+    const yP14 = yP15 + CONFIG.pasIlot; // 86
+    drawRectLot(xP15_E - 30, yP14, 10, 30, S.libre, {
+      tab: '22353', lot: '84', folio: '1436890', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Terrea (libre)',
+      note: 'N 22563 / E 22352 / S 22374 / O 22354 (x à ajuster dès réception des voisins)'
+    }, '22353');
+
+// --- 22323 (lot 54, folio 1436860) : angle SE du bloc Ouest, sous 22303 ---
+    drawPolyLot([
+      [x22303,        yP15_S],
+      [x22303 + 15,   yP15_S],
+      [x22303 + 15,   yP15_S + 27],
+      [x22303 + 14.1, yP15_S + 29.1],
+      [x22303 + 12,   yP15_S + 30],
+      [x22303,        yP15_S + 30]
+    ], S.libre, {
+      tab: '22323', lot: '54', folio: '1436860', surf: '448,07 m²',
+      dims: 'N 15 / O 30 / S 12 + courbe SE 4,71 / E 27 m',
+      owner: 'Terrea (libre)',
+      note: 'N 22303 / E et S 22563 / O 22324'
+    }, rectCenter(x22303, yP15_S, 15, 30), '22323');
+
+    // --- P14 (y = 86) : angle NE 22334 et angle SE 22355 (alignés sur xP15_E) ---
+    drawPolyLot([
+      [xP15_E,        yP14],
+      [xP15_E + 14,   yP14],
+      [xP15_E + 16.1, yP14 + 0.9],
+      [xP15_E + 17,   yP14 + 3],
+      [xP15_E + 17,   yP14 + 30],
+      [xP15_E,        yP14 + 30]
+    ], S.libre, {
+      tab: '22334', lot: '65', folio: '1436871', surf: '508,07 m²',
+      dims: 'N 14 + courbe NE 4,71 / E 27 / S 17 / O 30 m',
+      owner: 'Terrea (libre)',
+      note: 'N 22563 / E 2884-C / S 22355 / O 22335'
+    }, rectCenter(xP15_E, yP14, 17, 30), '22334');
+
+    const yP14_S = yP14 + 30;
+    drawPolyLot([
+      [xP15_E,        yP14_S],
+      [xP15_E + 17,   yP14_S],
+      [xP15_E + 17,   yP14_S + 27],
+      [xP15_E + 16.1, yP14_S + 29.1],
+      [xP15_E + 14,   yP14_S + 30],
+      [xP15_E,        yP14_S + 30]
+    ], S.libre, {
+      tab: '22355', lot: '86', folio: '1436892', surf: '508,07 m²',
+      dims: 'N 17 / O 30 / S 14 + courbe SE 4,71 / E 27 m',
+      owner: 'Terrea (libre)',
+      note: 'N 22334 / E 2884-C / S 22563 / O 22356'
+    }, rectCenter(xP15_E, yP14_S, 17, 30), '22355');
+
+    // --- P13 (y = 156) : angle NE 22376 (vendu, aligné sur xP15_E) ---
+    const yP13 = yP14 + CONFIG.pasIlot; // 156
+    drawPolyLot([
+      [xP15_E,        yP13],
+      [xP15_E + 14,   yP13],
+      [xP15_E + 16.1, yP13 + 0.9],
+      [xP15_E + 17,   yP13 + 3],
+      [xP15_E + 17,   yP13 + 30],
+      [xP15_E,        yP13 + 30]
+    ], S.vendu, {
+      tab: '22376', lot: '107', folio: '1436913', surf: '508,07 m²',
+      dims: 'N 14 + courbe NE 4,71 / E 27 / S 17 / O 30 m',
+      owner: 'Vendu (31/01/2023, inscr. 3230344)',
+      note: 'N 22563 / E 2884-C / S 22397 / O 22377'
+    }, rectCenter(xP15_E, yP13, 17, 30), '22376');
+
+  }
+
+  function drawIlotsCentraux(S) {
+    const x3 = CONFIG.xIlot3;
+
+// --- ÎLOTS CENTRAUX (verrouillés depuis le bas sur l'Îlot 5 : rues internes = 10 m) ---
+    const R = 10;
+    const yTop5 = 436; // <-- Bord Nord exact des lots 22203...22212 (à ajuster si besoin)
+
+    const yI4S = yTop5 - R;        // 426
+    const yI4N = yI4S - 130;       // 296
+    const yI3S = yI4N - R;         // 286
+    const yI3N = yI3S - 60;        // 226
+    const yI2S = yI3N - R;         // 216
+    const yI2N = yI2S - 130;       // 86
+    const yI1S = yI2N - R;         // 76
+    const yI1N = yI1S - 60;        // 16 (donc Rue Nord principale = 16 m)
+
+    // Îlot 1 : 60 m
+    drawPolyLot(roundedRect(x3, yI1N, 108, 54, 3), S.deduit, {
+      tab: 'Îlot 1', folio: '1442892', surf: 'n/c',
+      dims: '108 × 54 m droits • 4 courbes de 4,71 m (r = 3 m) => 114 × 60 m',
+      owner: 'n/c', deduced: true, note: `Rue Nord principale ≈ ${yI1N} m`
+    }, rectCenter(x3, yI1N, 114, 60), 'Îlot 1');
+
+// Îlot 1 – Rangée Sud vérifiée : 22063 (SO) et 22054 (SE)
+    const yI1RowS = yI1S - 30; // 46
+    drawPolyLot([
+      [x3, yI1RowS], [x3 + 17, yI1RowS], [x3 + 17, yI1RowS + 30],
+      [x3 + 3, yI1RowS + 30], [x3 + 0.9, yI1RowS + 29.1], [x3, yI1RowS + 27]
+    ], S.libre, {
+      tab: '22063', lot: '65', folio: '1442528', surf: '508,07 m²',
+      dims: 'N 17 / E 27 + courbe SE 4,71 / S 14 / O 30 m', owner: 'Terrea (libre)'
+    }, rectCenter(x3, yI1RowS, 17, 30), '22063');
+
+    const x22054 = x3 + 97;
+    drawPolyLot([
+      [x22054, yI1RowS], [x22054 + 17, yI1RowS], [x22054 + 17, yI1RowS + 27],
+      [x22054 + 16.1, yI1RowS + 29.1], [x22054 + 14, yI1RowS + 30], [x22054, yI1RowS + 30]
+    ], S.vendu, {
+      tab: '22054', lot: '56', folio: '1442498', surf: '508,07 m²',
+      dims: 'N 17 / O 30 / S 14 + courbe SE 4,71 / E 27 m',
+      owner: 'Vendu (06/11/2024, inscr. 3601824)'
+    }, rectCenter(x22054, yI1RowS, 17, 30), '22054');
+
+// Îlot 1 – Rangée Nord vérifiée : 22042 (NO) et 22033 (NE)
+    drawPolyLot([
+      [x3 + 3, yI1N], [x3 + 17, yI1N], [x3 + 17, yI1N + 30],
+      [x3, yI1N + 30], [x3, yI1N + 3], [x3 + 0.9, yI1N + 0.9]
+    ], S.vendu, {
+      tab: '22042', lot: '44', folio: '1442467', surf: '508,07 m²',
+      dims: 'N 14 + courbe NO 4,71 / E 27 / S 17 / O 30 m',
+      owner: 'Vendu (23/12/2025, inscr. 3841691)'
+    }, rectCenter(x3, yI1N, 17, 30), '22042');
+
+    const x22033 = x3 + 97;
+    drawPolyLot([
+      [x22033, yI1N], [x22033 + 14, yI1N], [x22033 + 16.1, yI1N + 0.9],
+      [x22033 + 17, yI1N + 3], [x22033 + 17, yI1N + 30], [x22033, yI1N + 30]
+    ], S.libre, {
+      tab: '22033', lot: '35', folio: '1442458', surf: '508,07 m²',
+      dims: 'N 14 / E 30 / S 17 / O 27 m (courbe NE)',
+      owner: 'Terrea (libre)'
+    }, rectCenter(x22033, yI1N, 17, 30), '22033');
+
+    // Îlot 2 : 130 m (60 + 10 + 60)
+    drawPolyLot(roundedRect(x3, yI2N, 108, 124, 3), S.deduit, {
+      tab: 'Îlot 2', folio: '1442892', surf: 'n/c',
+      dims: '108 × 124 m droits • 4 courbes de 4,71 m (r = 3 m) => 114 × 130 m',
+      owner: 'n/c', deduced: true, note: 'Équivalent à 2 petits îlots (60 m) + 1 rue (10 m)'
+    }, rectCenter(x3, yI2N, 114, 130), 'Îlot 2');
+
+    // Colonne centrale (Îlot 2) – rangée Nord vérifiée : 22084 (NO) et 22075 (NE)
+    drawPolyLot([
+      [x3 + 3, yI2N], [x3 + 17, yI2N], [x3 + 17, yI2N + 30],
+      [x3, yI2N + 30], [x3, yI2N + 3], [x3 + 0.9, yI2N + 0.9]
+    ], S.vendu, {
+      tab: '22084', lot: '86', folio: '1442607', surf: '508,07 m²',
+      dims: 'N 14 + courbe NO 4,71 / E 27 / S 17 / O 30 m',
+      owner: 'Vendu (07/01/2026, inscr. 3857970)'
+    }, rectCenter(x3, yI2N, 17, 30), '22084');
+
+    const x22075 = x3 + 97;
+    drawPolyLot([
+      [x22075, yI2N], [x22075 + 14, yI2N], [x22075 + 16.1, yI2N + 0.9],
+      [x22075 + 17, yI2N + 3], [x22075 + 17, yI2N + 30], [x22075, yI2N + 30]
+    ], S.libre, {
+      tab: '22075', lot: '77', folio: '1442560', surf: '508,07 m²',
+      dims: 'N 14 / E 30 / S 17 / O 27 m (courbe NE)',
+      owner: 'Terrea (libre)'
+    }, rectCenter(x22075, yI2N, 17, 30), '22075');
+
+// Îlot 2 – Corps Sud vérifié : 22224 (114 × 100 m sous 22084...22075)
+    const y22224 = yI2N + 30; // 116 -> 216
+    drawPolyLot([
+      [x3, y22224], [x3 + 114, y22224], [x3 + 114, y22224 + 97],
+      [x3 + 113.1, y22224 + 99.1], [x3 + 111, y22224 + 100],
+      [x3 + 3, y22224 + 100], [x3 + 0.9, y22224 + 99.1], [x3, y22224 + 97]
+    ], S.libre, {
+      tab: '22224', lot: '226', folio: '1442894', surf: '11 396,14 m²',
+      dims: 'N 114 / O 97 / E 97 / S 108 m + 2 courbes SO/SE 4,71 m',
+      owner: 'Terrea (libre)', note: 'Borde au Nord les lots 22075 à 22084'
+    }, rectCenter(x3, y22224, 114, 100), '22224');
+
+    // Îlot 3 : 60 m
+    drawPolyLot(roundedRect(x3, yI3N, 108, 54, 3), { color: '#059669', weight: 1.5, fillColor: '#10b981', fillOpacity: currentOpacity * 0.25 }, {
+      tab: 'Îlot 3 (enveloppe)', folio: '1442892', surf: 'n/c',
+      dims: '108 × 54 m droits • 4 courbes de 4,71 m (r = 3 m) => 114 × 60 m',
+      owner: 'n/c', deduced: true
+    }, rectCenter(x3, yI3N, 114, 60), 'Îlot 3');
+
+    // Îlot 3 – Rangée Sud vérifiée : 22157 (SO) et 22148 (SE)
+    const yI3RowS = yI3S - 30; // 256
+    drawPolyLot([
+      [x3, yI3RowS], [x3 + 17, yI3RowS], [x3 + 17, yI3RowS + 30],
+      [x3 + 3, yI3RowS + 30], [x3 + 0.9, yI3RowS + 29.1], [x3, yI3RowS + 27]
+    ], S.libre, {
+      tab: '22157', lot: '159', folio: '1442745', surf: '508,07 m²',
+      dims: 'N 17 / S 14 / E 30 / O 27 m + courbe SO 4,71 m', owner: 'Terrea (libre)'
+    }, rectCenter(x3, yI3RowS, 17, 30), '22157');
+
+    // Îlot 3 – Rangée Nord vérifiée : 22137 (NO) et 22128 (NE)
+    drawPolyLot([
+      [x3 + 3, yI3N], [x3 + 17, yI3N], [x3 + 17, yI3N + 30],
+      [x3, yI3N + 30], [x3, yI3N + 3], [x3 + 0.9, yI3N + 0.9]
+    ], S.libre, {
+      tab: '22137', lot: '139', folio: '1442711', surf: '508,07 m²',
+      dims: 'N 14 + courbe NO 4,71 / E 27 / S 17 / O 30 m', owner: 'Terrea (libre)'
+    }, rectCenter(x3, yI3N, 17, 30), '22137');
+
+    const x22128 = x3 + 97;
+    drawPolyLot([
+      [x22128, yI3N], [x22128 + 14, yI3N], [x22128 + 16.1, yI3N + 0.9],
+      [x22128 + 17, yI3N + 3], [x22128 + 17, yI3N + 30], [x22128, yI3N + 30]
+    ], S.libre, {
+      tab: '22128', lot: '130', folio: '1442695', surf: '508,07 m²',
+      dims: 'N 14 / E 30 / S 17 / O 27 m (courbe NE)', owner: 'Terrea (libre)'
+    }, rectCenter(x22128, yI3N, 17, 30), '22128');
+
+    const x22148 = x3 + 97;
+    drawPolyLot([
+      [x22148, yI3RowS], [x22148 + 17, yI3RowS], [x22148 + 17, yI3RowS + 27],
+      [x22148 + 16.1, yI3RowS + 29.1], [x22148 + 14, yI3RowS + 30], [x22148, yI3RowS + 30]
+    ], S.libre, {
+      tab: '22148', lot: '150', folio: '1442729', surf: '508,07 m²',
+      dims: 'N 17 / S 14 / O 30 / E 27 m + courbe SE 4,71 m', owner: 'Terrea (libre)'
+    }, rectCenter(x22148, yI3RowS, 17, 30), '22148');
+
+// Îlot 4 – Tablaje 22225 vérifié (108 × 124 m droits => 114 × 130 m)
+    drawPolyLot(roundedRect(x3, yI4N, 108, 124, 3), S.libre, {
+      tab: '22225', lot: '227', folio: '1442896', surf: '14 812,27 m²',
+      dims: '108 × 124 m droits • 4 courbes de 4,71 m (r = 3 m) => 114 × 130 m',
+      owner: 'Terrea (libre)', note: 'Entouré sur les 4 côtés par la voirie 22223'
+    }, rectCenter(x3, yI4N, 114, 130), '22225');
+
+
+    // Îlot 5 – enveloppe calée sur yTop5 = 436 (lots 22222...22218 & 22212...22203)
+    drawPolyLot([
+      [100, yTop5], [211, yTop5], [214, yTop5 + 3], [214, yTop5 + 71.94], [212.5, yTop5 + 74.6], [209.3, yTop5 + 76.5],
+      [187, yTop5 + 78.97], [167, yTop5 + 81.25], [147, yTop5 + 83.05], [127, yTop5 + 84.26], [105.05, yTop5 + 84.9], [101.5, yTop5 + 83.1], [100, yTop5 + 79.89]
+    ], S.deduit, {
+      tab: 'Îlot 5 (enveloppe)', folio: '1442892', surf: 'n/c',
+      dims: '114 m hors-tout • Est 68,94 m • Ouest 81,25 m', owner: 'n/c', deduced: true
+    });
+
+    const xEst = x3 + 114 + R; // (inutile de redéclarer const R = 10, il existe déjà plus haut)
+    const yEstStarts = [
+      yI1N,          // 16  (face à Îlot 1)
+      yI2N,          // 86  (face à haut Îlot 2)
+      yI2N + 60 + R, // 156 (face à bas Îlot 2)
+      yI3N,          // 226 (face à Îlot 3)
+      yI4N,          // 296 (face à haut Îlot 4)
+      yI4N + 60 + R  // 366 (face à bas Îlot 4)
+    ];
+
+    yEstStarts.forEach((yStart, idx) => {
+      const label = `Est-${idx + 1}`;
+      drawPolyLot(roundedRect(xEst, yStart, 108, 54, 3), S.deduit, {
+        tab: label, folio: '1442892', surf: 'n/c',
+        dims: '60 m hors-tout (54 m droits + 2 × 3 m) • Rue 10 m',
+        owner: 'n/c', deduced: true
+      }, rectCenter(xEst, yStart, 114, 60), label);
+    });
+
+    // Îlot 5 – Rangée Nord : 22203 (NE) + 22204 à 22211
+    const x22203 = x3 + 97;
+    drawPolyLot([
+      [x22203, 436], [x22203 + 14, 436], [x22203 + 17, 439], [x22203 + 17, 466], [x22203, 466]
+    ], S.vendu, {
+      tab: '22203', lot: '205', folio: '1442858', surf: '508,07 m²',
+      dims: 'N 14 + courbe NE 4,71 / E 27 / S 17 / O 30 m', owner: 'Vendu (06/2024)'
+    }, rectCenter(x22203, 436, 17, 30), '22203');
+
+    const top5Lots = [
+      { tab: '22204', folio: '1442860', x: 187, surf: '300 m²', owner: 'Terrea (libre)', sold: false },
+      { tab: '22205', folio: '1442862', x: 177, surf: '300 m² (déduit)', owner: 'Avis venta (sans cotes)', deduced: true },
+      { tab: '22206', folio: '1442864', x: 167, surf: '300 m²', owner: 'Terrea (libre)', sold: false },
+      { tab: '22207', folio: '1442866', x: 157, surf: '300 m²', owner: 'Terrea (libre)', sold: false },
+      { tab: '22208', folio: '1442867', x: 147, surf: '300 m²', owner: 'Terrea (libre)', sold: false },
+      { tab: '22209', folio: '1442869', x: 137, surf: '300 m²', owner: 'Terrea (libre)', sold: false },
+      { tab: '22210', folio: '1442871', x: 127, surf: '300 m²', owner: 'Terrea (libre)', sold: false },
+      { tab: '22211', folio: '1442873', x: 117, surf: '300 m²', owner: 'Terrea (libre)', sold: false }
+    ];
+    top5Lots.forEach(tl => {
+      const st = tl.deduced ? S.deduit : (tl.sold ? S.vendu : S.libre);
+      drawRectLot(tl.x, 436, 10, 30, st, { ...tl, dims: '10 × 30 m' }, tl.tab);
+    });
+
+    // Îlot 5 – Rangée Sud : 22218 (Lot 220), 22219 (Lot 221), 22220, 22221, 22222
+    drawPolyLot([[167, 466], [187, 466], [187, 514.97], [177.45, 516.05], [167, 517.25]], S.lot221, {
+      tab: '22219', lot: '221', folio: '1442884', surf: '1 002,23 m²',
+      dims: 'N 20 / O 51,25 / E 48,97 / S 20,13 m', owner: 'Vendu (Lot 221)'
+    }, rectCenter(167, 466, 20, 50), '22219');
+
+    drawPolyLot([[187, 466], [214, 466], [214, 507.94], [212.5, 510.6], [209.3, 512.5], [187, 514.97]], S.lot220, {
+      tab: '22218', lot: '220', folio: '1442882', surf: '1 283,15 m²',
+      dims: 'N 27 / O 48,97 / E 41,94 / S 22,47 m + courbe SE 7,48 m', owner: 'Vendu (Lot 220)'
+    }, rectCenter(187, 466, 27, 47.5), '22218');
+
+    drawPolyLot([[147, 466], [167, 466], [167, 517.25], [147, 519.05]], S.libre, {
+      tab: '22220', folio: '1442886', surf: '1 044,00 m²',
+      dims: 'N 20 / S 20,08 / E 51,25 / O 53,05 m', owner: 'Terrea (libre)'
+    }, rectCenter(147, 466, 20, 52), '22220');
+
+    drawPolyLot([[127, 466], [147, 466], [147, 519.05], [127, 520.26]], S.libre, {
+      tab: '22221', folio: '1442888', surf: '1 074,10 m²',
+      dims: 'N 20 / S 20,04 / E 53,05 / O 54,26 m', owner: 'Terrea (libre)'
+    }, rectCenter(127, 466, 20, 53), '22221');
+
+    drawPolyLot([[100, 466], [127, 466], [127, 520.26], [105.05, 520.9], [101.5, 519.1], [100, 515.89]], S.libre, {
+      tab: '22222', folio: '1442890', surf: '1 471,01 m²',
+      dims: 'N 27 / S 21,95 / E 54,26 / O 49,89 m + courbe SO 7,95 m', owner: 'Terrea (libre)'
+    }, rectCenter(100, 466, 27, 52), '22222');
+
+
+
+  }
+
+  function drawTrancheEst(S) {
+    const xE = CONFIG.xIlotEst;
+    const yA = CONFIG.yIlotEst; // 436
+    const yB = yA - CONFIG.pasIlot; // 360
+    const yC = yB - CONFIG.pasIlot; // 284
+
+    // --- ÎLOT EST-A (y = 436 à 512) ---
+    drawPolyLot([
+      [xE + 3, yA], [xE + 15, yA], [xE + 15, yA + 30], [xE, yA + 30], [xE, yA + 3], [xE + 0.9, yA + 0.9]
+    ], S.libre, {
+      tab: '22202', lot: '204', folio: '1442851', surf: '448,07 m²',
+      dims: 'N 12 / S 15 / E 30 / O 27 m + courbe NO 4,71 m', owner: 'Terrea (libre)'
+    }, rectCenter(xE, yA, 15, 30), '22202');
+
+    const lotsEstNord = [
+      { tab: '22201', folio: '1442850', x0: xE + 15, owner: 'Terrea (libre)', sold: false },
+      { tab: '22200', folio: 'à vérif.', x0: xE + 25, owner: 'non vérifié', deduced: true },
+      { tab: '22199', folio: 'à vérif.', x0: xE + 35, owner: 'non vérifié', deduced: true },
+      { tab: '22198', folio: 'à vérif.', x0: xE + 45, owner: 'non vérifié', deduced: true },
+      { tab: '22197', folio: 'à vérif.', x0: xE + 55, owner: 'non vérifié', deduced: true },
+      { tab: '22196', folio: 'à vérif.', x0: xE + 65, owner: 'non vérifié', deduced: true },
+      { tab: '22195', folio: '1442842', x0: xE + 75, owner: 'Alejandra Esperanza Perez Plascencia (avis 07/2026)', sold: true }
+    ];
+    lotsEstNord.forEach(l => {
+      const st = l.deduced ? S.deduit : (l.sold ? S.vendu : S.libre);
+      drawRectLot(l.x0, yA, 10, 30, st, { ...l, surf: '300 m²', dims: '10 × 30 m' }, l.tab);
+    });
+
+    const x22194 = xE + 85;
+    drawPolyLot([
+      [x22194, yA], [x22194 + 13.33, yA], [x22194 + 17.34, yA + 2.91], [x22194 + 17.34, yA + 30], [x22194, yA + 30]
+    ], S.vendu, {
+      tab: '22194', lot: '196', folio: '1442840', surf: '500,15 m²',
+      dims: 'N 13,33 + courbe NE 4,64 / E 27,09 / S 17,34 m', owner: 'Vendu (08/2026)'
+    }, rectCenter(x22194, yA, 17.34, 30), '22194');
+
+    const xS = xE + 21.17;
+    const yS = yA + 30;
+    drawPolyLot([
+      [xE, yS], [xS, yS], [xS, yS + 45.14], [xE + 1.17, yS + 45.14], [xE, yS + 40.72]
+    ], S.libre, {
+      tab: '22217', lot: '219', folio: '1442881', surf: '957,46 m²',
+      dims: 'N 21,17 / O 40,72 + courbe SO 15,95 / S 20 / E 45,14 m', owner: 'Terrea (libre)'
+    }, rectCenter(xE, yS, 21.17, 45.14), '22217');
+
+    [
+      { tab: '22216', folio: '1442880', surf: '899,96 m²', x0: xS, hO: 45.14, hE: 44.95, owner: 'Terrea (libre)', sold: false },
+      { tab: '22215', folio: '1442879', surf: '901,70 m²', x0: xS + 20, hO: 44.95, hE: 45.32, owner: 'Fernando Montes Sam (153 289 MXN)', sold: true },
+      { tab: '22214', folio: '1442878', surf: '914,83 m²', x0: xS + 40, hO: 45.32, hE: 46.26, owner: 'Joseeverardo Sanchez Nafarrate (187 540,15 MXN)', sold: true }
+    ].forEach(l => {
+      drawPolyLot([
+        [l.x0, yS], [l.x0 + 20, yS], [l.x0 + 20, yS + l.hE], [l.x0, yS + l.hO]
+      ], l.sold ? S.vendu : S.libre, {
+        ...l, dims: `20 × ${l.hO} / ${l.hE} m`
+      }, rectCenter(l.x0, yS, 20, l.hO), l.tab);
+    });
+
+    const x22213 = xS + 60;
+    drawPolyLot([
+      [x22213, yS], [x22213 + 21.17, yS], [x22213 + 21.17, yS + 42.34],
+      [x22213 + 20.4, yS + 44.8], [x22213 + 18.76, yS + 46.26], [x22213, yS + 46.26]
+    ], S.vendu, {
+      tab: '22213', folio: '1442876', surf: '1 062,58 m²',
+      dims: 'N 21,17 / O 46,26 / S 18,76 / E 42,34 + courbe SE 8,74 m', owner: 'F. J. Paredes Morales (255 019,20 MXN)'
+    }, rectCenter(x22213, yS, 21.17, 46.26), '22213');
+
+    // --- ÎLOT EST-B (y = 360 à 420) : 7 lots de 10 m entre Ouest et Est ---
+    drawPolyLot([[xE, yB + 30], [xE + 15, yB + 30], [xE + 15, yB + 60], [xE + 3, yB + 60], [xE, yB + 57]], S.libre, {
+      tab: '22193', lot: '195', folio: '1442837', surf: '448,07 m²',
+      dims: 'N 15 / E 30 / S 12 + courbe SO 4,71 / O 27 m', owner: 'Terrea (libre)'
+    }, rectCenter(xE, yB + 30, 15, 30), '22193');
+
+    drawPolyLot([[xE + 3, yB], [xE + 16.12, yB], [xE + 15, yB + 30], [xE, yB + 30], [xE, yB + 3], [xE + 0.9, yB + 0.9]], S.libre, {
+      tab: '22184', folio: '1442823', surf: '448,07 m²',
+      dims: 'N 16,12 / S 15 / E 30 / O 27 m + courbe NO 4,71 m', owner: 'Terrea (libre)'
+    }, rectCenter(xE, yB, 15, 30), '22184');
+
+    const x22176 = xE + 86.12;
+    // 22176 (NE) : Nord 13,88 m + courbe NE 4,83 m | Est 26,89 m | Sud 16,12 m
+    drawPolyLot([
+      [x22176,         yB],
+      [x22176 + 13.88, yB],          // Nord 13,88 m
+      [x22176 + 15.60, yB + 1.20],   // milieu courbe NE 4,83 m
+      [x22176 + 16.12, yB + 3.11],   // fin courbe NE -> début Est droit
+      [x22176 + 16.12, yB + 30.00],  // Est droit 26,89 m
+      [x22176,         yB + 30.00]   // Sud 16,12 m (commun avec 22185)
+    ], S.libre, {
+      tab: '22176', folio: '1442809', surf: '492,70 m²',
+      dims: 'N 13,88 / S 16,12 / O 30 / E 26,89 m + courbe NE 4,83 m', owner: 'Terrea (libre)'
+    }, rectCenter(x22176, yB, 16.12, 30), '22176');
+
+    // 22185 (SE) : Nord 16,12 m | Est 26,97 m + courbe SE 4,74 m | Sud 13,05 m
+    drawPolyLot([
+      [x22176,         yB + 30.00],  // Nord 16,12 m (commun avec 22176)
+      [x22176 + 16.12, yB + 30.00],
+      [x22176 + 16.12, yB + 56.97],  // Est droit 26,97 m
+      [x22176 + 15.20, yB + 59.00],  // milieu courbe SE 4,74 m
+      [x22176 + 13.05, yB + 60.00],  // Sud 13,05 m
+      [x22176,         yB + 60.00]
+    ], S.libre, {
+      tab: '22185', folio: '1442825', surf: '479,10 m²',
+      dims: 'N 16,12 / S 13,05 / O 30 / E 26,97 m + courbe SE 4,74 m', owner: 'Terrea (libre)'
+    }, rectCenter(x22176, yB + 30, 15, 30), '22185');
+
+    // --- ÎLOT EST-C (y = 284 à 344) : 7 lots de 10 m entre Ouest et Est ---
+    drawPolyLot([[xE + 3, yC], [xE + 15, yC], [xE + 15, yC + 30], [xE, yC + 30], [xE, yC + 3], [xE + 0.9, yC + 0.9]], S.libre, {
+      tab: '22166', folio: '1442774', surf: '448,07 m²',
+      dims: 'N 12 / S 15 / E 30 / O 27 m + courbe NO 4,71 m', owner: 'Terrea (libre)'
+    }, rectCenter(xE, yC, 15, 30), '22166');
+
+    drawPolyLot([[xE, yC + 30], [xE + 15, yC + 30], [xE + 15, yC + 60], [xE + 3, yC + 60], [xE + 0.9, yC + 59.1], [xE, yC + 57]], S.libre, {
+      tab: '22175', folio: '1442793', surf: '448,07 m²',
+      dims: 'N 15 / S 12 / E 30 / O 27 m + courbe SO 4,71 m', owner: 'Terrea (libre)'
+    }, rectCenter(xE, yC + 30, 15, 30), '22175');
+
+    const x22158 = xE + 85;
+    // 22158 (NE) : Nord 19,00 m + courbe NE 5,03 m | Est 26,80 m | Sud 19,49 m
+    drawPolyLot([
+      [x22158,         yC],
+      [x22158 + 19.00, yC],          // Nord 19,00 m
+      [x22158 + 19.49, yC + 3.20],   // fin courbe NE 5,03 m (descend de ~3,20 m)
+      [x22158 + 19.49, yC + 30.00],  // Est droit 26,80 m
+      [x22158,         yC + 30.00]   // Sud 19,49 m (commun avec 22167)
+    ], S.libre, {
+      tab: '22158', folio: '1442760', surf: '622,83 m²',
+      dims: 'N 19 / S 19,49 / O 30 / E 26,80 m + courbe NE 5,03 m', owner: 'Terrea (libre)'
+    }, rectCenter(x22158, yC, 19.49, 30), '22158');
+
+// 22167 (SE) : Nord 19,49 m | Est 27,23 m + courbe SE 4,55 m | Sud 14,64 m
+    drawPolyLot([
+      [x22158,         yC + 30.00],  // Nord 19,49 m (commun avec 22158)
+      [x22158 + 19.49, yC + 30.00],
+      [x22158 + 17.64, yC + 57.23],  // Est 27,23 m incliné vers le Sud-Ouest
+      [x22158 + 16.50, yC + 59.00],  // milieu courbe SE 4,55 m
+      [x22158 + 14.64, yC + 60.00],  // Sud 14,64 m
+      [x22158,         yC + 60.00]
+    ], S.libre, {
+      tab: '22167', folio: '1442776', surf: '550,77 m²',
+      dims: 'N 19,49 / S 14,64 / O 30 / E 27,23 m + courbe SE 4,55 m', owner: 'Terrea (libre)'
+    }, rectCenter(x22158, yC + 30, 17, 30), '22167');
+
+    // --- ÎLOT EST-D (rangée Sud alignée sur l'Îlot 3) ---
+    const yD = yC - CONFIG.pasIlot + 30;
+    drawPolyLot([[xE, yD], [xE + 15, yD], [xE + 15, yD + 30], [xE + 3, yD + 30], [xE + 0.9, yD + 29.1], [xE, yD + 27]], S.vendu, {
+      tab: '22147', folio: '1442727', surf: '448,07 m²',
+      dims: 'N 15 / S 12 / E 30 / O 27 m + courbe SO 4,71 m', owner: 'Patricia Laura Maldonado Olvera (80 625,60 MXN)'
+    }, rectCenter(xE, yD, 15, 30), '22147');
+
+    // Îlot Est-D – angle NO vérifié : 22127 (au Nord de 22147)
+    const yD_N = yD - 30;
+    drawPolyLot([
+      [xE + 3, yD_N], [xE + 15, yD_N], [xE + 15, yD_N + 30],
+      [xE, yD_N + 30], [xE, yD_N + 3], [xE + 0.9, yD_N + 0.9]
+    ], S.vendu, {
+      tab: '22127', lot: '129', folio: '1442693', surf: '448,07 m²',
+      dims: 'N 12 + courbe NO 4,71 / E 27 / S 15 / O 30 m',
+      owner: 'Vendu (29/09/2026, inscr. 3982090)'
+    }, rectCenter(xE, yD_N, 15, 30), '22127');
+
+    drawRectLot(xE + 15, yD, 10, 30, S.vendu, {
+      tab: '22146', lot: '148', folio: '1442726', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Vendu (27/02/2025, inscr. 3675695)'
+    }, '22146');
+
+
+
+    drawRectLot(xE + 75, yD, 10, 30, S.libre, {
+      tab: '22140', lot: '142', folio: '1442716', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Terrea (libre)'
+    }, '22140');
+
+    drawRectLot(xE + 85, yD, 10, 30, S.libre, {
+      tab: '22139', lot: '141', folio: '1442714', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Terrea (libre)'
+    }, '22139');
+
+// 22138 (Folio 1442713, 460,46 m²) — Angle SE de l'îlot Est-D (à l'Est de 22139)
+    const x22138 = xE + 95;
+    drawPolyLot([
+      [x22138,         yD],
+      [x22138 + 17.38, yD],        // Nord 17,38 m
+      [x22138 + 16.5,  yD + 9.9],  // Est courbe 9,90 m
+      [x22138 + 14.0,  yD + 27.0], // Est courbe 17,70 m
+      [x22138 + 10.82, yD + 30],   // Courbe SE 4,35 m -> Sud 10,82 m
+      [x22138,         yD + 30]    // Ouest 30 m (22139)
+    ], S.libre, {
+      tab: '22138', lot: '140', folio: '1442713', surf: '460,46 m²',
+      dims: 'N 17,38 / O 30 / S 10,82 / Courbe SE 4,35 / E courbe 17,70 + 9,90 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(x22138, yD, 15, 30), '22138');
+
+// --- Îlot Est-D – angle NE vérifié : 22118 (directement au Nord de 22138) ---
+    drawPolyLot([
+      [x22138,         yD_N],
+      [x22138 + 17.49, yD_N],          // Nord 17,49 m
+      [x22138 + 19.30, yD_N + 3.13],   // fin courbe NE 5,02 m
+      [x22138 + 17.38, yD_N + 30],     // Est courbe 26,87 m -> Sud 17,38 m
+      [x22138,         yD_N + 30]      // Ouest 30 m (22119)
+    ], S.vendu, {
+      tab: '22118', lot: '120', folio: '1442677', surf: '572,59 m²',
+      dims: 'N 17,49 / O 30 / S 17,38 / E courbe 26,87 + NE 5,02 m',
+      owner: 'Vendu (10/03/2026, inscr. 3887204)'
+    }, rectCenter(x22138, yD_N, 17.49, 30), '22118');
+
+    // --- Îlot Est-E (1 petit îlot de 60 m + rue de 10 m au-dessus d'Est-D : y = yD_N - 70) ---
+    const yE_S = yD_N - 40; // rangée Sud d'Est-E (yD_N - 10 de rue - 30 m de lot)
+
+// 22117 (angle SO d'Est-E)
+    drawPolyLot([
+      [xE, yE_S], [xE + 15, yE_S], [xE + 15, yE_S + 30],
+      [xE + 3, yE_S + 30], [xE + 0.9, yE_S + 29.1], [xE, yE_S + 27]
+    ], S.libre, {
+      tab: '22117', lot: '119', folio: '1442676', surf: '448,07 m²',
+      dims: 'N 15 / E 30 / S 12 + courbe SO 4,71 / O 27 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(xE, yE_S, 15, 30), '22117');
+
+    // 22107 (angle SE d'Est-E)
+    const x22107 = xE + 105; // calé à l'Est de 22108
+    drawPolyLot([
+      [x22107,         yE_S],
+      [x22107 + 14.02, yE_S],          // Nord 14,02 m
+      [x22107 + 12.15, yE_S + 27.34],  // Est courbe 27,34 m
+      [x22107 + 9.01,  yE_S + 30],     // courbe SE 4,45 m -> Sud 9,01 m
+      [x22107,         yE_S + 30]      // Ouest 30 m (22108)
+    ], S.libre, {
+      tab: '22107', lot: '109', folio: '1442646', surf: '387,24 m²',
+      dims: 'N 14,02 / O 30 / S 9,01 + courbe SE 4,45 / E courbe 27,34 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(x22107, yE_S, 13, 30), '22107');
+
+    // 22108 (immédiatement à l'Ouest de 22107)
+    drawRectLot(x22107 - 10, yE_S, 10, 30, S.vendu, {
+      tab: '22108', lot: '110', folio: '1442648', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Vendu (22/10/2025, inscr. 3797701)'
+    }, '22108');
+
+// --- Îlot Est-E : rangée Nord (au-dessus de yE_S = yE_N) ---
+    const yE_N = yE_S - 30;
+
+    // 22096 (angle NE d'Est-E, directement au Nord de 22107)
+    drawPolyLot([
+      [x22107,         yE_N],
+      [x22107 + 12.33, yE_N],          // Nord 12,33 m
+      [x22107 + 14.02, yE_N + 3.07],   // courbe NE 4,82 m
+      [x22107 + 14.02, yE_N + 30],     // Est 26,93 m -> Sud 14,02 m (22107)
+      [x22107,         yE_N + 30]      // Ouest 30 m (22097)
+    ], S.libre, {
+      tab: '22096', lot: '98', folio: '1442627', surf: '441,91 m²',
+      dims: 'N 12,33 / E 30 / S 14,02 / O 26,93 + courbe NO 4,82 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(x22107, yE_N, 14, 30), '22096');
+
+    // 22106 (angle NO d'Est-E — PDF corrompu, dimensions déduites au Nord de 22117)
+    drawPolyLot([
+      [xE + 3, yE_N], [xE + 15, yE_N], [xE + 15, yE_N + 30],
+      [xE, yE_N + 30], [xE, yE_N + 3], [xE + 0.9, yE_N + 0.9]
+    ], S.deduit, {
+      tab: '22106', folio: '1442644', surf: 'n/c (PDF corrompu)',
+      dims: 'Position déduite au Nord de 22117', owner: 'Terrea (à vérif.)', deduced: true
+    }, rectCenter(xE, yE_N, 15, 30), '22106');
+
+    // --- Îlot Est-F (1 petit îlot de 60 m + rue de 10 m au-dessus d'Est-E) ---
+    const yF_S = yE_N - 40; // rangée Sud d'Est-F (yE_N - 10 de rue - 30 m de lot)
+
+// --- Est-E : 22098 (à 2 lots à l'Ouest de 22096) ---
+    drawRectLot(x22107 - 20, yE_N, 10, 30, S.libre, {
+      tab: '22098', lot: '100', folio: '1442629', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Terrea (libre)',
+      note: 'N 22223 / E 22097 / S 22109 / O 22099'
+    }, '22098');
+
+// 22095 (angle SO d'Est-F)
+    drawPolyLot([
+      [xE, yF_S], [xE + 15, yF_S], [xE + 15, yF_S + 30],
+      [xE + 3, yF_S + 30], [xE + 0.9, yF_S + 29.1], [xE, yF_S + 27]
+    ], S.libre, {
+      tab: '22095', lot: '97', folio: '1442625', surf: '448,07 m²',
+      dims: 'N 15 / E 30 / S 12 + courbe SO 4,71 / O 27 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(xE, yF_S, 15, 30), '22095');
+
+// --- Est-F : 22094 (à l'Est immédiat de 22095) ---
+    drawRectLot(xE + 15, yF_S, 10, 30, S.vendu, {
+      tab: '22094', lot: '96', folio: '1442623', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Vendu (28/01/2026, inscr. 3882193)',
+      note: 'N 22073 / E 22093 / S 22223 / O 22095'
+    }, '22094');
+
+    // 22074 (angle NO d'Est-F, directement au Nord de 22095)
+    const yF_N = yF_S - 30;
+    drawPolyLot([
+      [xE + 3, yF_N], [xE + 15, yF_N], [xE + 15, yF_N + 30],
+      [xE, yF_N + 30], [xE, yF_N + 3], [xE + 0.9, yF_N + 0.9]
+    ], S.libre, {
+      tab: '22074', lot: '76', folio: '1442558', surf: '448,07 m²',
+      dims: 'N 12 + courbe NO 4,71 / E 27 / S 15 / O 30 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(xE, yF_N, 15, 30), '22074');
+
+    // 22085 (angle SE d'Est-F)
+    const x22085 = x22107 - 2; // ajusté à l'Est de 22086 (à caler finement dès réception de 22086)
+    drawPolyLot([
+      [x22085,         yF_S],
+      [x22085 + 15.99, yF_S],          // Nord 15,99 m
+      [x22085 + 14.10, yF_S + 27.06],  // Est courbe 27,06 m
+      [x22085 + 12.78, yF_S + 30],     // courbe SE 4,65 m -> Sud 12,78 m
+      [x22085,         yF_S + 30]      // Ouest 30 m (22086)
+    ], S.libre, {
+      tab: '22085', lot: '87', folio: '1442609', surf: '475,80 m²',
+      dims: 'N 15,99 / O 30 / S 12,78 + courbe SE 4,65 / E courbe 27,06 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(x22085, yF_S, 15, 30), '22085');
+
+// 22064 (angle NE d'Est-F, directement au Nord de 22085)
+    drawPolyLot([
+      [x22085,         yF_N],
+      [x22085 + 12.50, yF_N],          // Nord 12,50 m
+      [x22085 + 15.99, yF_N + 2.90],   // courbe NE 4,62 m
+      [x22085 + 15.99, yF_N + 30],     // Est 27,10 m -> Sud 15,99 m (22085)
+      [x22085,         yF_N + 30]      // Ouest 30 m (22065)
+    ], S.libre, {
+      tab: '22064', lot: '66', folio: '1442529', surf: '471,19 m²',
+      dims: 'N 12,50 / O 30 / S 15,99 / E 27,10 + courbe NO 4,62 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(x22085, yF_N, 15, 30), '22064');
+
+// --- Îlot Est-G (1 petit îlot au-dessus d'Est-F) ---
+    const yG_S = yF_N - 40;
+// 22053 (angle SO d'Est-G)
+    drawPolyLot([
+      [xE, yG_S], [xE + 15, yG_S], [xE + 15, yG_S + 30],
+      [xE + 3, yG_S + 30], [xE + 0.9, yG_S + 29.1], [xE, yG_S + 27]
+    ], S.libre, {
+      tab: '22053', lot: '55', folio: '1442497', surf: '448,07 m²',
+      dims: 'N 15 / E 30 / S 12 + courbe SO 4,71 / O 27 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(xE, yG_S, 15, 30), '22053');
+
+// 22043 (angle SE d'Est-G, face à 22053)
+    const x22043 = x22085 + 2.69; // ajusté à l'Est de 22044 (à caler finement dès réception de 22044)
+    drawPolyLot([
+      [x22043,         yG_S],
+      [x22043 + 13.30, yG_S],          // Nord 13,30 m
+      [x22043 + 11.88, yG_S + 26.91],  // Est courbe 26,91 m
+      [x22043 + 11.88, yG_S + 30],     // courbe SE 4,85 m -> Sud 11,88 m
+      [x22043,         yG_S + 30]      // Ouest 30 m (22044)
+    ], S.libre, {
+      tab: '22043', lot: '45', folio: '1442468', surf: '424,77 m²',
+      dims: 'N 13,30 / O 30 / S 11,88 + courbe SE 4,85 / E courbe 26,91 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(x22043, yG_S, 13, 30), '22043');
+
+
+
+// 22032 (angle NO d'Est-G, directement au Nord de 22053)
+    const yG_N = yG_S - 30;
+    drawPolyLot([
+      [xE + 3, yG_N], [xE + 15, yG_N], [xE + 15, yG_N + 30],
+      [xE, yG_N + 30], [xE, yG_N + 3], [xE + 0.9, yG_N + 0.9]
+    ], S.libre, {
+      tab: '22032', lot: '34', folio: '1442457', surf: '448,07 m²',
+      dims: 'N 12 + courbe NO 4,71 / E 27 / S 15 / O 30 m',
+      owner: 'Terrea (libre)'
+    }, rectCenter(xE, yG_N, 15, 30), '22032');
+
+
+
+
+// Est-G – Rangée Nord vérifiée (à l'Est de 22032 : 22031 -> 22030 -> 22029 -> 22028 -> 22027 -> 22026)
+    drawRectLot(xE + 35, yG_N, 10, 30, S.libre, {
+      tab: '22029', lot: '31', folio: '1442454', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Terrea (libre)',
+      note: 'N 22223 / E 22028 / S 22050 / O 22030'
+    }, '22029');
+
+    drawRectLot(xE + 45, yG_N, 10, 30, S.vendu, {
+      tab: '22028', lot: '30', folio: '1442453', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Vendu (17/03/2026, inscr. 3890141)',
+      note: 'N 22223 / E 22027 / S 22049 / O 22029'
+    }, '22028');
+
+    drawRectLot(xE + 65, yG_N, 10, 30, S.vendu, {
+      tab: '22026', folio: '1442451', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'L. A. Uu Ay & J. L. Cabrera Chapan (66 000 MXN)',
+      note: 'N 22223 / E 22025 / S 22047 / O 22027'
+    }, '22026');
+
+// --- Est-G : rangée Nord (22025 + angle NE 22023) ---
+    drawRectLot(xE + 75, yG_N, 10, 30, S.vendu, {
+      tab: '22025', lot: '27', folio: '1442450', surf: '300 m²',
+      dims: '10 × 30 m', owner: 'Vendu (17/04/2026, inscr. 3898691)',
+      note: 'N 22223 / E 22024 / S 22046 / O 22026'
+    }, '22025');
+
+    // 22024 (entre 22025 et 22023) : description corrompue -> déduit 10 × 30 m
+    drawRectLot(xE + 85, yG_N, 10, 30, S.deduit, {
+      tab: '22024', lot: '26', folio: '1442449', surf: 'n/c (PDF corrompu)',
+      dims: '10 × 30 m (déduit)', owner: 'Terrea (à vérif.)', deduced: true
+    }, '22024');
+
+    // 22023 (angle NE d'Est-G, folio 1442448, 612,69 m², vendu)
+    const x22023 = xE + 95;
+    drawPolyLot([
+      [x22023,         yG_N],          // NO
+      [x22023 + 11.0,  yG_N],          // N droit = 11 m
+      [x22023 + 14.3,  yG_N + 0.9],    // courbe 3,41 m
+      [x22023 + 21.3,  yG_N + 6.9],    // courbe 9,86 m
+      [x22023 + 23.3,  yG_N + 11.16],  // courbe 2,88 m
+      [x22023 + 23.3,  yG_N + 30.0],   // E droit = 18,84 m (contre 2884-D)
+      [x22023,         yG_N + 30.0]    // S = 23,30 m (22043 + 22044) / O = 30 m
+    ], S.vendu, {
+      tab: '22023', lot: '25', folio: '1442448', surf: '612,69 m²',
+      dims: 'N 11 + courbes 3,41 + 9,86 + 2,88 / E 18,84 / S 23,30 / O 30 m',
+      owner: 'Vendu (02/04/2024, inscr. 3473809)',
+      note: 'N 22223 / E 2884-D / S 22043 + 22044 / O 22024'
+    }, rectCenter(x22023, yG_N, 23.3, 30), '22023');
+
+
+
+
+
+    // 22226 (angle SE du lotissement, au Sud de la rue d'Est-A, contre 2876)
+    const y22226 = yA + 92; // sous la rue Sud principale
+    drawPolyLot([
+      [xE + 105, y22226], [xE + 109.83, y22226], [xE + 109.83, y22226 + 27.33],
+      [xE + 70.96, y22226 + 27.33], [xE + 88, y22226 + 10]
+    ], S.libre, {
+      tab: '22226', lot: '228', folio: '1442897', surf: '879,94 m²',
+      dims: 'N 4,83 / O-SO courbe 49,18 / S 38,87 / E 27,33 m',
+      owner: 'Terrea (libre)', note: 'Entre 22223 (N/O), 2884-D (E) et 2876 (S)'
+    }, rectCenter(xE + 88, y22226, 20, 27), '22226');
+
+
+
+
+    // --- Tranche Est 21748 (Folio 1425417) : P1 à P7 ---
+    const pol21748 = [
+      { id: 'P1', wN: 94.53, wS: 96.09, hO: 47.63, hE: 54.00 },
+      { id: 'P2', wN: 95.49, wS: 95.22, hO: 53.86, hE: 54.00 },
+      { id: 'P3', wN: 95.66, wS: 98.91, hO: 53.95, hE: 54.00 },
+      { id: 'P4', wN: 100.40, wS: 107.02, hO: 39.58, hE: 54.00 },
+      { id: 'P5', wN: 108.87, wS: 113.32, hO: 54.34, hE: 54.00 },
+      { id: 'P6', wN: 114.11, wS: 114.95, hO: 54.17, hE: 54.00 },
+      { id: 'P7', wN: 114.66, wS: 107.29, hO: 73.04, hE: 76.28 }
+    ];
+    pol21748.forEach((p, i) => {
+      const y0 = 16 + i * CONFIG.pasIlot; // 16, 86, 156, 226, 296, 366, 436 (P7 aligné sur Îlot 5 / Est-A)
+      const hE_tot = (p.id === 'P7') ? p.hE : p.hE + 6;
+      const hO_tot = (p.id === 'P7') ? p.hO : hE_tot;
+      const wMax = Math.max(p.wN, p.wS) + 6;
+      const x1 = CONFIG.x21748 + 120;
+      drawPolyLot([[x1 - (p.wN + 6), y0], [x1, y0], [x1, y0 + hE_tot], [x1 - (p.wS + 6), y0 + hO_tot]],
+        { ...S.voirie2, fillOpacity: currentOpacity * 0.25 }, {
+          tab: `21748 – ${p.id}`, folio: '1425417', surf: '132 362,07 m² (total)',
+          dims: `N ${p.wN.toFixed(2)} / S ${p.wS.toFixed(2)} / E ${p.hE.toFixed(2)} / O ${p.hO.toFixed(2)} m`,
+          owner: 'Issu de 2884-D'
+        }, rectCenter(x1 - wMax, y0, wMax, hE_tot), `21748-${p.id}`);
+    });
+  }
+
+function drawVoisinageSud(S) {
+    // 22227 : calé d'Ouest (x = 90, bord Est de 22563 / ex-2884-B) vers l'Est (x ≈ 288 -> 300)
+    drawPolyLot([
+      [288.4, 531.0],   // NE (départ courbe 108,81 m)
+      [234.0, 535.5],   // milieu courbe Nord 1
+      [179.6, 538.5],   // jonction des 2 courbes (108,81 + 89,58 m)
+      [134.8, 540.5],   // milieu courbe Nord 2
+      [90.0,  542.0],   // NO (contre 2884-B / 22563)
+      [90.0,  567.4],   // SO (O = 25,40 m)
+      [273.9, 567.4],   // SE (S = 183,87 m)
+      [282.9, 550.5]    // courbe Est (35,12 m) -> fermeture au NE
+    ], S.sud22227, {
+      tab: '22227', lot: '229/229', folio: '1442900', surf: '5 427,87 m²',
+      dims: 'N 108,81 + 89,58 / O 25,40 / S 183,87 / E 35,12 m',
+      owner: 'Terrea (Sud)',
+      note: 'N/S voirie 22223 • O ex-2884-B (22563) • E ex-2884-D'
+    }, rectCenter(90, 538, 198, 29), '22227');
+
+    drawPolyLot([[-60, 584], [320, 584], [320, 664], [-60, 664]], S.deduit, {
+      tab: '2876 (Sud)', folio: '210885', surf: '28 ha 30 a 96,20 ca',
+      dims: 'Rural (forme schématique)', owner: 'Alerte exp. 586/2020', deduced: true
+    }, rectCenter(-60, 584, 380, 80), '2876');
+  }
+
+
+  // =========================================================================
+  // 5. BOUCLE PRINCIPALE DE RENDU & INTERACTIONS
+  // =========================================================================
+  const swIcon = L.divIcon({ className: '', html: '<div style="width:16px;height:16px;border-radius:50%;background:#ef4444;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.45);cursor:move;"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
+  const nwIcon = L.divIcon({ className: '', html: '<div style="width:16px;height:16px;border-radius:50%;background:#f97316;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.45);cursor:grab;"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
+
+  const swMarker = L.marker([swLat, swLon], { draggable: true, icon: swIcon, zIndexOffset: 1000 }).bindTooltip('SO – Déplacer le bloc', { direction: 'left' }).addTo(map);
+  const nwMarker = L.marker(toLatLng(0, 531), { draggable: true, icon: nwIcon, zIndexOffset: 1000 }).bindTooltip('NO – Pivoter (dimensions figées)', { direction: 'left' }).addTo(map);
+
+  function fmt(ll) { return ll[0].toFixed(6) + ', ' + ll[1].toFixed(6); }
+
+  function updateReadout() {
+    const len = Math.round(531 * currentScaleY);
+    document.getElementById('valSW').textContent = fmt([swLat, swLon]);
+    document.getElementById('valNW').textContent = fmt(toLatLng(0, 531));
+    document.getElementById('val220').textContent = fmt(toLatLng(200.5, 42.5));
+    document.getElementById('val221').textContent = fmt(toLatLng(177.0, 43.5));
+    document.getElementById('valAz').textContent = (-currentRot).toFixed(1) + '° / ' + len + ' m';
+    document.getElementById('rotSlider').value = currentRot.toFixed(1);
+    document.getElementById('rotVal').textContent = currentRot.toFixed(1) + '°';
+    document.getElementById('scaleYSlider').value = currentScaleY.toFixed(2);
+    document.getElementById('scaleYVal').textContent = Math.round(currentScaleY * 100) + ' % (' + len + ' m)';
+    document.getElementById('scaleXSlider').value = currentScaleX.toFixed(2);
+    document.getElementById('scaleXVal').textContent = Math.round(currentScaleX * 100) + ' % (' + Math.round(230 * currentScaleX) + ' m)';
+  }
+
+  function updateTabLabelScale() {
+    const z = map.getZoom();
+    const angle = -90 - currentRot;
+    const sc = z <= 15 ? 0 : Math.max(0.25, Math.min(1.2, 0.35 + (z - 16) * 0.22));
+    document.querySelectorAll('.tab-label-inner').forEach(el => {
+      el.style.fontSize = '10px';
+      el.style.display = (sc === 0) ? 'none' : 'inline-block';
+      el.style.transform = `translate(-50%, -50%) rotate(${angle}deg) scale(${sc})`;
+    });
+  }
+
+  function drawAll(syncMarkers = true) {
+    overlayGroup.clearLayers();
+    const S = getStyles();
+    drawVoirie22223(S);
+    drawSecteur22563(S);
+    drawIlotsCentraux(S);
+    drawTrancheEst(S);
+    drawVoisinageSud(S);
+
+    if (syncMarkers) {
+      swMarker.setLatLng([swLat, swLon]);
+      nwMarker.setLatLng(toLatLng(0, 531));
+    }
+    updateReadout();
+    updateTabLabelScale();
+  }
+
+  swMarker.on('drag', e => {
+    const p = e.target.getLatLng(); swLat = p.lat; swLon = p.lng;
+    drawAll(false); nwMarker.setLatLng(toLatLng(0, 531));
+  });
+  nwMarker.on('drag', e => {
+    const p = e.target.getLatLng();
+    const dx = (p.lng - swLon) * M_PER_DEG_LON, dy = (p.lat - swLat) * M_PER_DEG_LAT;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 20) {
+      currentRot = -Math.atan2(dx, dy) * 180.0 / Math.PI;
+      if (!lockSize) currentScaleY = Math.max(0.5, Math.min(1.6, dist / 531.0));
+      drawAll(false);
+    }
+  });
+  nwMarker.on('dragend', () => { if (lockSize) nwMarker.setLatLng(toLatLng(0, 531)); });
+
+  function fitAll() { map.fitBounds(L.latLngBounds(rectCoords(-210, -30, 680, 620)).pad(0.08)); }
+  function focusLots() { map.fitBounds(L.latLngBounds(rectCoords(102, 430, 118, 98)).pad(0.35)); }
+  function snapToAnchors(stretch) {
+    swLat = INIT_SW_LAT; swLon = INIT_SW_LON; currentRot = -6.4; currentScaleX = 1.0;
+    currentScaleY = stretch ? (Math.hypot((INIT_NW_LON - INIT_SW_LON) * M_PER_DEG_LON, (INIT_NW_LAT - INIT_SW_LAT) * M_PER_DEG_LAT) / 531.0) : 1.0;
+    drawAll(true); fitAll();
+  }
+  function copyCoords() {
+    const txt = [
+      'SO: ' + fmt([swLat, swLon]),
+      'NO: ' + fmt(toLatLng(0, 531)),
+      'Lot 220 (22218 / 1442882): ' + fmt(toLatLng(200.5, 42.5)),
+      'Lot 221 (22219 / 1442884): ' + fmt(toLatLng(177.0, 43.5)),
+      'Cap: ' + (-currentRot).toFixed(2) + '°'
+    ].join('\n');
+    navigator.clipboard.writeText(txt).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = 'Coordonnées copiées !';
+      setTimeout(() => { btn.textContent = 'Copier les coordonnées actuelles'; }, 2000);
+    });
+  }
+
+  document.getElementById('lockSize').addEventListener('change', e => {
+    lockSize = e.target.checked;
+    document.getElementById('scaleYSlider').disabled = lockSize;
+    document.getElementById('scaleXSlider').disabled = lockSize;
+    document.getElementById('scaleYRow').classList.toggle('disabled', lockSize);
+    document.getElementById('scaleXRow').classList.toggle('disabled', lockSize);
+  });
+  document.getElementById('showLabels').addEventListener('change', e => { showLabels = e.target.checked; drawAll(false); });
+  document.getElementById('rotSlider').addEventListener('input', e => { currentRot = parseFloat(e.target.value); drawAll(true); });
+  document.getElementById('scaleYSlider').addEventListener('input', e => { currentScaleY = parseFloat(e.target.value); drawAll(true); });
+  document.getElementById('scaleXSlider').addEventListener('input', e => { currentScaleX = parseFloat(e.target.value); drawAll(true); });
+  document.getElementById('opSlider').addEventListener('input', e => {
+    currentOpacity = parseFloat(e.target.value);
+    document.getElementById('opVal').textContent = Math.round(currentOpacity * 100) + ' %';
+    drawAll(false);
+  });
+
+  map.on('zoom zoomend', updateTabLabelScale);
+  drawAll(true);
+  
+  if (PUBLIC_MODE) {
+    // 1. Masque le panneau latéral (et la carte prend toute la largeur)
+    const aside = document.querySelector('aside');
+    if (aside) aside.style.display = 'none';
+
+    // 2. Masque les poignées de déplacement / rotation
+    map.removeLayer(swMarker);
+    map.removeLayer(nwMarker);
+
+    // 3. Met à jour le sous-titre du bandeau supérieur
+    const subtitle = document.querySelector('header p');
+    if (subtitle) {
+      subtitle.innerHTML = `Cliquez sur un lot pour voir son numéro de Tablaje &nbsp;•&nbsp; <span style="color:#64748b;font-size:10px">contact : ${CONTACT_EMAIL}</span>`;
+    }
+  }
+</script>
+</body>
+</html>

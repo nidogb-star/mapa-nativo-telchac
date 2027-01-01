@@ -286,8 +286,10 @@ const CONFIG = {
   // =========================================================================
   const map = L.map('map').setView([(INIT_SW_LAT + INIT_NW_LAT) / 2, INIT_SW_LON + 0.0012], 16);
 
-  const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 20, attribution: 'Tiles &copy; Esri'
+const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxNativeZoom: 18,
+    maxZoom: 21,
+    attribution: 'Tiles &copy; Esri'
   }).addTo(map);
 
   const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {

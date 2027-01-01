@@ -1502,12 +1502,14 @@ function drawVoirie22223(S) {
     }, rectCenter(xE, yC + 30, 15, 30), '22175');
 
     const x22158 = xE + 85;
-    // 22158 (NE) : Nord 19,00 m + courbe NE 5,03 m | Est 26,80 m | Sud 19,49 m
+// 22158 (NE) : Nord 19,00 m + courbe NE 5,03 m | Est 26,80 m | Sud 19,49 m | Ouest 30,00 m
     drawPolyLot([
       [x22158,         yC],
       [x22158 + 19.00, yC],          // Nord 19,00 m
-      [x22158 + 19.49, yC + 3.20],   // fin courbe NE 5,03 m (descend de ~3,20 m)
-      [x22158 + 19.49, yC + 30.00],  // Est droit 26,80 m
+      [x22158 + 20.80, yC + 0.55],   // début courbe NE 5,03 m
+      [x22158 + 21.85, yC + 1.75],   // milieu courbe NE
+      [x22158 + 21.95, yC + 3.20],   // fin courbe NE -> début Est droit
+      [x22158 + 19.49, yC + 30.00],  // Est droit 26,80 m (incliné vers le SO)
       [x22158,         yC + 30.00]   // Sud 19,49 m (commun avec 22167)
     ], S.libre, {
       tab: '22158', folio: '1442760', surf: '622,83 m²',
@@ -2056,12 +2058,11 @@ if (PUBLIC_MODE) {
     // 4. Met à jour le sous-titre du bandeau supérieur
     const subtitle = document.querySelector('header p');
     if (subtitle) {
-      subtitle.innerHTML = `Haga clic en un lote para ver su número de Tablaje &nbsp;&nbsp; <span style="color:#64748b;font-size:10px"></span>`;
+      subtitle.innerHTML = `
+        Haga clic en un lote para ver su Tablaje &nbsp;•&nbsp;
+        <strong style="color:#1d4ed8">${JOINED_TABLAJES.length} propietarios en el grupo</strong>
+      `;
     }
-    subtitle.innerHTML = `
-    Haga clic en un lote para ver su Tablaje &nbsp;•&nbsp;
-    <strong style="color:#1d4ed8">${JOINED_TABLAJES.length} propietarios en el grupo</strong>
-`;
   }
   
 function openGroupModal(prefillTab = '') {

@@ -1970,16 +1970,21 @@ function exportKML() {
   map.on('zoom zoomend', updateTabLabelScale);
   drawAll(true);
   
-  if (PUBLIC_MODE) {
-    // 1. Masque le panneau latéral (et la carte prend toute la largeur)
+if (PUBLIC_MODE) {
+    // 1. Masque le panneau latéral et force Leaflet à recalculer toute la largeur
     const aside = document.querySelector('aside');
     if (aside) aside.style.display = 'none';
+    setTimeout(() => map.invalidateSize(), 0);
 
-    // 2. Masque les poignées de déplacement / rotation
+    // 2. Masque le bouton Exporter KML
+    const kmlBtn = document.querySelector('button[onclick="exportKML()"]');
+    if (kmlBtn) kmlBtn.style.display = 'none';
+
+    // 3. Masque les poignées de déplacement / rotation
     map.removeLayer(swMarker);
     map.removeLayer(nwMarker);
 
-    // 3. Met à jour le sous-titre du bandeau supérieur
+    // 4. Met à jour le sous-titre du bandeau supérieur
     const subtitle = document.querySelector('header p');
     if (subtitle) {
       subtitle.innerHTML = `Haga clic en un lote para ver su número de Tablaje &nbsp;•&nbsp; <span style="color:#64748b;font-size:10px">contacto : ${CONTACT_EMAIL}</span>`;

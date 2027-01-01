@@ -168,7 +168,7 @@
 
 <header>
   <div>
-    <h1>Nativo Telchac – Personal (01 enero 2027)</h1>
+    <h1>Nativo Telchac – Iniciativa de los propietarios (mapa en construccion 01 enero 2027)</h1>
     <p>Glisse le point rouge (SO) pour déplacer le bloc, ou le point orange (NO) pour le pivoter</p>
   </div>
   <div class="toolbar">
@@ -176,6 +176,7 @@
     <button onclick="setBase('sat')">Satélite</button>
     <button onclick="setBase('osm')">Mapa</button>
 	<button onclick="exportKML()">Exporter KML</button>
+	<button class="primary" onclick="openGroupModal()">Unirse al grupo</button>
   </div>
 </header>
 
@@ -247,6 +248,60 @@
       <strong>Convention :</strong> <strong>vert = vendu</strong>, <strong>orange = non vendu (Terrea / libre)</strong>. Clique sur n'importe quel polygone pour afficher son <em>Tablaje</em>, <em>Folio</em>, <em>n° de lot</em>, <em>dimensions</em> et <em>propriétaire</em>.
     </div>
   </aside>
+  <div id="groupModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:2000;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:10px;max-width:460px;width:100%;padding:20px;box-shadow:0 10px 25px rgba(0,0,0,0.2);font-size:13px;color:#1e293b;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h2 style="font-size:16px;font-weight:700;">Grupo de propietarios – Nativo Telchac</h2>
+      <button onclick="closeGroupModal()" style="border:none;background:transparent;font-size:18px;cursor:pointer;color:#64748b;">&times;</button>
+    </div>
+
+    <p style="line-height:1.5;color:#334155;margin-bottom:14px;">
+      Este mapa es una iniciativa independiente para ayudar a los propietarios a ubicar sus lotes y ponernos en contacto.
+      La idea es <strong>reunirnos para organizar una asociación civil / comité de propietarios</strong>, dar seguimiento al avance del desarrollo y evaluar juntos las opciones para futuros servicios (como la electricidad CFE).
+    </p>
+
+    <form id="contactForm" onsubmit="sendContact(event)" style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;">Nombre / Apellido *</label>
+        <input type="text" id="fName" required style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;">
+      </div>
+
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;">Número de Tablaje / Lote *</label>
+        <input type="text" id="fTab" placeholder="Ej. Tablaje 22218 / Lote 220" required style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;">
+      </div>
+
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;">Estatus legal del lote</label>
+        <select id="fStatus" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;background:#fff;">
+          <option value="Escriturado">Ya escriturado</option>
+          <option value="En proceso">En proceso de escrituración</option>
+          <option value="Pagando">En pagos / promesa de compraventa</option>
+        </select>
+      </div>
+
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;">WhatsApp o correo de contacto *</label>
+        <input type="text" id="fContact" placeholder="+52 ... o correo@ejemplo.com" required style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;">
+      </div>
+
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;">Interés principal</label>
+        <select id="fGoal" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;background:#fff;">
+          <option value="Info">Solo recibir información y seguir el avance</option>
+          <option value="Asociacion">Participar en la creación de una asociación / comité</option>
+          <option value="CFE">Organizar una solicitud o cotización CFE en grupo</option>
+        </select>
+      </div>
+
+      <button type="submit" class="primary" style="margin-top:6px;padding:9px;font-size:13px;">Enviar mis datos por correo</button>
+    </form>
+
+    <p style="font-size:10.5px;color:#64748b;margin-top:10px;text-align:center;">
+      Sin compromiso y sin manejo de fondos. Tus datos solo se usan para coordinar el grupo.
+    </p>
+  </div>
+</div>
 </main>
 
 <script>
@@ -259,6 +314,7 @@ const CONTACT_EMAIL = 'nidog.b@gmail.com';
   const INIT_SW_LON = -89.206045;
   const INIT_NW_LAT = 21.322184;
   const INIT_NW_LON = -89.206877;
+  const JOINED_TABLAJES = ['22218', '22219']; // Ajoute ici les tablajes au fur et à mesure
 
   const M_PER_DEG_LAT = 111320.0;
   const M_PER_DEG_LON = 111320.0 * Math.cos(((INIT_SW_LAT + INIT_NW_LAT) / 2) * Math.PI / 180.0);
@@ -376,36 +432,47 @@ const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/servic
       voirie:  { color: '#334155', weight: 2,   fillColor: '#94a3b8', fillOpacity: currentOpacity * 0.45 },
       voirie2: { color: '#475569', weight: 1.5, fillColor: '#94a3b8', fillOpacity: currentOpacity * 0.30 },
       eau:     { color: '#0284c7', weight: 1.5, fillColor: '#38bdf8', fillOpacity: currentOpacity * 0.55 },
-      sud22227:{ color: '#be185d', weight: 1.5, fillColor: '#ec4899', fillOpacity: currentOpacity * 0.50 }
+      sud22227:{ color: '#be185d', weight: 1.5, fillColor: '#ec4899', fillOpacity: currentOpacity * 0.50 },
+	  joined: { color: '#1d4ed8', weight: 2.5, fillColor: '#3b82f6', fillOpacity: currentOpacity * 0.75 }
     };
   }
 
 function buildPopup(d) {
-    if (PUBLIC_MODE) {
-      return `
-        <strong>Tablaje ${d.tab || 'n/c'}</strong><br>
-        <span style="color:#64748b;font-size:10px">contacto : ${CONTACT_EMAIL}</span>
-      `;
-    }
-    const cls = d.deduced ? 'ded' : 'src';
-    const lines = [
-      `<span class="${cls}">Tablaje ${d.tab || 'n/c'}</span>${d.lot ? ` (Lot ${d.lot})` : ''}`,
-      `Folio : <span class="${cls}">${d.folio || 'à vérif.'}</span>`,
-      `Surface : <span class="${cls}">${d.surf || 'n/c'}</span>`,
-      `Dimensions : <span class="${cls}">${d.dims || 'n/c'}</span>`,
-      `Propriétaire : <span class="${cls}">${d.owner || 'Terrea (libre)'}</span>`
-    ];
-    if (d.note) lines.push(`<span class="ded">${d.note}</span>`);
-    return lines.join('<br>');
+  if (PUBLIC_MODE) {
+    const tabLabel = (d.tab || 'n/c').replace(/'/g, "\\'");
+    const lotInfo = d.lot ? ` (Lote ${d.lot})` : '';
+    const fullRef = `${tabLabel}${lotInfo}`;
+    return `
+      <strong>Tablaje ${d.tab || 'n/c'}</strong>${lotInfo}<br>
+      <button onclick="openGroupModal('${fullRef}')"
+        style="margin-top:6px;padding:4px 8px;font-size:11px;background:#0f172a;color:#fff;border:none;border-radius:4px;cursor:pointer;">
+        ¿Es tu lote? Unirse al grupo
+      </button>
+    `;
   }
+  const cls = d.deduced ? 'ded' : 'src';
+  const lines = [
+    `<span class="${cls}">Tablaje ${d.tab || 'n/c'}</span>${d.lot ? ` (Lot ${d.lot})` : ''}`,
+    `Folio : <span class="${cls}">${d.folio || 'à vérif.'}</span>`,
+    `Surface : <span class="${cls}">${d.surf || 'n/c'}</span>`,
+    `Dimensions : <span class="${cls}">${d.dims || 'n/c'}</span>`,
+    `Propriétaire : <span class="${cls}">${d.owner || 'Terrea (libre)'}</span>`
+  ];
+  if (d.note) lines.push(`<span class="ded">${d.note}</span>`);
+  return lines.join('<br>');
+}
 
-  function drawPolyLot(pts, style, info, centerLL, lblText) {
-    L.polygon(polyCoords(pts), style).bindPopup(buildPopup(info)).addTo(overlayGroup);
+function drawPolyLot(pts, style, info, centerLL, lblText) {
+    const isJoined = info && info.tab && JOINED_TABLAJES.includes(String(info.tab));
+    const finalStyle = (PUBLIC_MODE && isJoined) ? getStyles().joined : style;
+    L.polygon(polyCoords(pts), finalStyle).bindPopup(buildPopup(info)).addTo(overlayGroup);
     if (lblText) addTablajeLabel(centerLL, lblText);
   }
 
   function drawRectLot(x, y, w, h, style, info, lblText) {
-    L.polygon(rectCoords(x, y, w, h), style).bindPopup(buildPopup(info)).addTo(overlayGroup);
+    const isJoined = info && info.tab && JOINED_TABLAJES.includes(String(info.tab));
+    const finalStyle = (PUBLIC_MODE && isJoined) ? getStyles().joined : style;
+    L.polygon(rectCoords(x, y, w, h), finalStyle).bindPopup(buildPopup(info)).addTo(overlayGroup);
     if (lblText) addTablajeLabel(rectCenter(x, y, w, h), lblText);
   }
 
@@ -1989,9 +2056,40 @@ if (PUBLIC_MODE) {
     // 4. Met à jour le sous-titre du bandeau supérieur
     const subtitle = document.querySelector('header p');
     if (subtitle) {
-      subtitle.innerHTML = `Haga clic en un lote para ver su número de Tablaje &nbsp;•&nbsp; <span style="color:#64748b;font-size:10px">contacto : ${CONTACT_EMAIL}</span>`;
+      subtitle.innerHTML = `Haga clic en un lote para ver su número de Tablaje &nbsp;&nbsp; <span style="color:#64748b;font-size:10px"></span>`;
     }
+    subtitle.innerHTML = `
+    Haga clic en un lote para ver su Tablaje &nbsp;•&nbsp;
+    <strong style="color:#1d4ed8">${JOINED_TABLAJES.length} propietarios en el grupo</strong>
+`;
   }
+  
+function openGroupModal(prefillTab = '') {
+  const input = document.getElementById('fTab');
+  if (input && prefillTab) {
+    input.value = `Tablaje ${prefillTab}`;
+  }
+  document.getElementById('groupModal').style.display = 'flex';
+}
+function closeGroupModal() {
+  document.getElementById('groupModal').style.display = 'none';
+}
+function sendContact(e) {
+  e.preventDefault();
+  const name = document.getElementById('fName').value.trim();
+  const tab = document.getElementById('fTab').value.trim();
+  const status = document.getElementById('fStatus').value;
+  const contact = document.getElementById('fContact').value.trim();
+  const goal = document.getElementById('fGoal').value;
+
+  const subject = encodeURIComponent(`Registro propietario Nativo Telchac – ${tab}`);
+  const body = encodeURIComponent(
+    `Nombre: ${name}\nTablaje / Lote: ${tab}\nEstatus: ${status}\nContacto: ${contact}\nInterés: ${goal}`
+  );
+  window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
+  closeGroupModal();
+}
+
 </script>
 </body>
 </html>

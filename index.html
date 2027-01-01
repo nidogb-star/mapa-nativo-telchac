@@ -168,14 +168,14 @@
 
 <header>
   <div>
-    <h1>Nativo Telchac – Etapa 3 (<span class="src">Tablaje 22223</span> : carte structurée)</h1>
+    <h1>Nativo Telchac – Personal (01 enero 2027)</h1>
     <p>Glisse le point rouge (SO) pour déplacer le bloc, ou le point orange (NO) pour le pivoter</p>
   </div>
   <div class="toolbar">
-    <button onclick="fitAll()">Vue d'ensemble</button>
-    <button class="primary" onclick="focusLots()">Zoom Îlot 5</button>
-    <button onclick="setBase('sat')">Satellite</button>
-    <button onclick="setBase('osm')">Plan</button>
+    <button onclick="fitAll()">Panorama general</button>
+    <button onclick="setBase('sat')">Satélite</button>
+    <button onclick="setBase('osm')">Mapa</button>
+	<button onclick="exportKML()">Exporter KML</button>
   </div>
 </header>
 
@@ -382,7 +382,7 @@ function buildPopup(d) {
     if (PUBLIC_MODE) {
       return `
         <strong>Tablaje ${d.tab || 'n/c'}</strong><br>
-        <span style="color:#64748b;font-size:10px">contact : ${CONTACT_EMAIL}</span>
+        <span style="color:#64748b;font-size:10px">contacto : ${CONTACT_EMAIL}</span>
       `;
     }
     const cls = d.deduced ? 'ded' : 'src';
@@ -1840,6 +1840,61 @@ function drawVoisinageSud(S) {
     });
   }
 
+function exportKML() {
+    const kmlParts = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<kml xmlns="http://www.opengis.net/kml/2.2">',
+      '<Document>',
+      '<name>Nativo Telchac – Tablajes</name>',
+      '<Style id="lotStyle">',
+      '  <LineStyle><color>ff0f172a</color><width>1.5</width></LineStyle>',
+      '  <PolyStyle><color>6614b8a6</color></PolyStyle>',
+      '</Style>'
+    ];
+
+    overlayGroup.eachLayer(layer => {
+      if (!(layer instanceof L.Polygon)) return;
+      const latlngs = layer.getLatLngs()[0];
+      if (!latlngs || !latlngs.length) return;
+
+      const popup = layer.getPopup();
+      const raw = popup ? popup.getContent() : '';
+      const match = raw.match(/Tablaje\s+([^<"]+)/i);
+      const label = match ? match[1].trim() : '';
+
+      // Exclure la voirie et les enveloppes générales
+      if (!label || /Vialidad|Polígono|enveloppe|2876|Îlot|Est-/i.test(label)) return;
+
+      // Fermer le polygone (format KML : lon,lat,0)
+      const coords = [...latlngs, latlngs[0]]
+        .map(p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)},0`)
+        .join(' ');
+
+      const safeName = `Tablaje ${label}`.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+      kmlParts.push(
+        '<Placemark>',
+        `  <name>${safeName}</name>`,
+        `  <description>contacto : ${CONTACT_EMAIL}</description>`,
+        '  <styleUrl>#lotStyle</styleUrl>',
+        '  <Polygon><outerBoundaryIs><LinearRing>',
+        `    <coordinates>${coords}</coordinates>`,
+        '  </LinearRing></outerBoundaryIs></Polygon>',
+        '</Placemark>'
+      );
+    });
+
+    kmlParts.push('</Document></kml>');
+
+    const blob = new Blob([kmlParts.join('\n')], { type: 'application/vnd.google-earth.kml+xml' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'tablajes_telchac.kml';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   function drawAll(syncMarkers = true) {
     overlayGroup.clearLayers();
     const S = getStyles();
@@ -1927,7 +1982,7 @@ function drawVoisinageSud(S) {
     // 3. Met à jour le sous-titre du bandeau supérieur
     const subtitle = document.querySelector('header p');
     if (subtitle) {
-      subtitle.innerHTML = `Cliquez sur un lot pour voir son numéro de Tablaje &nbsp;•&nbsp; <span style="color:#64748b;font-size:10px">contact : ${CONTACT_EMAIL}</span>`;
+      subtitle.innerHTML = `Haga clic en un lote para ver su número de Tablaje &nbsp;•&nbsp; <span style="color:#64748b;font-size:10px">contacto : ${CONTACT_EMAIL}</span>`;
     }
   }
 </script>
